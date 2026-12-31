@@ -1,0 +1,60 @@
+# ExtremeZip v1.9.0 Beta · 测试记录 / Test results
+
+以下数据来自本次**本地 Windows x64 便携包**的同一份主程序。测试使用合成文件。机器路径、账号、临时文件名和逐行原始日志未纳入发布。不同时间重新编译的文件哈希可能变化。
+
+Local build tested on Windows 10 22H2 x64 with MSVC 2022, Windows PowerShell 5.1 and Python 3.12 x64. All 10 CTest suites passed. Three large-file round trips preserved the original SHA-256 values. Two crossed the 4 GiB companion threshold and used Explorer. The third used a directly launched companion. These are local results. Hosted CI, Windows 11 and files marked as downloaded still need validation.
+
+## 构建与常规测试
+
+- C++17、MSVC x64 Release，主程序和读取器均标记为预发布版。主程序版本 `1.9.0-beta`，固定文件版本 `1.9.0.0`。
+- 6 组命令行回归全部通过，覆盖集成、异常输入、压缩、损坏数据、等级与线程、智能识别。
+- 4 组桌面回归全部通过，覆盖原生拖入、取消和错误处理、后台配对、主窗口和独立还原界面。
+- 连续 24 组重名打包生成 48 个文件，配对标识各不相同。脚本 ZIP 大小为 994–998 字节。修改脚本并重算 CRC、损坏载荷均被拒绝。
+- 修改工具前缀 1 字节后，脚本在启动前拒绝了损坏的读取器。独占 EXE 直到脚本报告首次读取失败，释放后同一次启动继续，手动确认还原并通过哈希校验。
+- [14 秒操作演示](docs/images/demo.mp4) 使用 141,223,360 字节的合成 CSV。普通配对为 291 字节的 ZIP 和 13,679,904 字节的 EXE。录制流程完成了独立读取器还原与哈希比对。
+
+## 大文件 / Large files
+
+三组均由默认图形界面打包，每组只输出两个文件。还原前用户操作由测试程序在本轮窗口内完成。没有对系统安全提示作自动确认。
+
+| 样本 / Input | 原始字节 | ZIP 字节 | EXE 字节 | 实际合计字节 | 还原入口 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 混合数据 / Mixed | 5,368,709,157 | 995 | 4,364,452,553 | 4,364,453,548 | ZIP |
+| 随机数据 / Random | 4,296,015,909 | 994 | 4,297,307,538 | 4,297,308,532 | ZIP |
+| 重复数据 / Repetitive | 4,296,015,909 | 297 | 273,217,856 | 273,218,153 | EXE |
+
+混合样本每 16 MiB 包含 13 MiB 随机数据与 3 MiB 重复片段。Zstandard 帧本身达到 **4,363,160,918 字节**。两份输出合计比原件小 1,004,255,609 字节。随机样本合计大于原件。[打包截图](docs/images/pack.png)和[还原截图](docs/images/restore.png)来自混合数据本次运行。
+
+两组 ZIP 入口均使用资源管理器调用 ZIP 内成员的默认打开操作，分别在启动和还原阶段运行 6 个压缩负载线程与一个读写线程。测试要求从启动资源管理器测试助手直到确认“开始还原”可用不超过 55 秒。总启动时间包含导航，调用后时间从执行默认打开操作算起。整机 CPU 忙碌率按 GetSystemTimes 采样估算。
+
+| 样本 | 总启动 | 调用后至就绪 | 启动 CPU | 还原期间施压 | 还原 CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 混合 | 18.693 s | 7.389 s | 100.00% | 36.662 s | 99.78% |
+| 随机 | 16.259 s | 7.708 s | 100.00% | 24.267 s | 99.99% |
+
+每种大文件样本测了一次。这里没有对其他版本作速度承诺，也不能据此排除偶发超时。程序未签名。下载标记、受限环境、其他 ZIP 关联及系统负载可能改变结果。历史[EXE 边界实验](tests/probe/README.md)独立于这次 Beta 回归。
+
+## SHA-256
+
+| 对象 / Item | SHA-256 |
+| --- | --- |
+| ExtremeZip.exe | `0ae908793bf8a13c50774b7a9051da1de7ce4cda5d305220d268d0ff1ec10e1c` |
+| Reader.exe | `572021a58c3223f7cee2767e9302d19b2938acf12497128da8f8357285d815fe` |
+| 混合原件与还原结果 | `620d6a7e3bc1d90c953678887c4cd57481fd78f338b089fc9ff913a24e000149` |
+| 随机原件与还原结果 | `d558861349a88fa8d3dee083f36c8f92ec152acbfcf4f39871ba8b24018a5206` |
+| 重复原件与还原结果 | `0ee16e1946b7eaf230f08917421a1fdf9996ebfb4f5ad4994e26f93daf6860cc` |
+
+## 复测 / Reproduce
+
+请使用可交互 Windows 桌面、本地 NTFS 测试目录和可信构建。按顺序运行，临时磁盘至少保留 16 GiB。压力测试会显著增加 CPU 和磁盘占用。每次合成数据的哈希和耗时会不同。
+
+```powershell
+.\build.ps1 -Test
+$app = '.\build\Release\ExtremeZip.exe'
+python -X utf8 -B .\tests\ticket14.py $app
+python -X utf8 -B .\tests\reject14.py $app
+python -X utf8 -B .\tests\locked19.py $app
+python -X utf8 -B .\tests\launch15.py $app --large --workers 6
+python -X utf8 -B .\tests\launch14.py $app --large --workers 6
+python -X utf8 -B .\tests\large13.py $app --case compressible
+```

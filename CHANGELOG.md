@@ -1,0 +1,21 @@
+# 版本记录 · Changelog
+
+## v1.9.0 Beta (`v1.9.0-beta`)
+
+### 首次公开测试版
+
+- Windows x64 中文桌面程序支持拖入文件和目录、按文件选择压缩策略、手动压缩等级和多线程。
+- 每次生成一份至多 1,000 字节的 ZIP 和一份专属 EXE。界面同时展示表观压缩率和两份文件的实际合计大小。
+- 对预计达到 4 GiB 的 EXE，默认提供 ZIP 内脚本入口，保留有收益的压缩结果。脚本打开原始 EXE 失败时会等待 1 秒，再尝试一次。
+- 还原工具在后台核对配对信息，允许取消和重新核对。用户确认后校验整包，还原并逐文件回读验证 SHA-256。
+
+**已知限制**　Windows 11 仍需实机验证。启动时间受资源管理器、系统策略和机器负载影响。请参阅[测试记录](TEST_RESULTS.md)和[安全说明](SECURITY.md)。
+
+### First public beta
+
+- The Chinese-language Windows x64 desktop app accepts dropped files and folders, chooses compression settings per file, and supports manual levels and multiple threads.
+- Each operation creates a ZIP of up to 1,000 bytes and a dedicated EXE. The UI shows the apparent ZIP ratio and the actual combined size.
+- When the projected EXE reaches 4 GiB, the default workflow uses a script inside the ZIP and retains beneficial compression. If the script cannot open the original EXE, it waits one second and tries once more.
+- The restore tool checks the pair in the background and supports cancellation and rechecking. After confirmation, it verifies the package, restores the files and reads each one back to check SHA-256.
+
+**Known limits**　Windows 11 still needs testing on a physical machine. Explorer, system policies and load can affect startup time. See the [test results](TEST_RESULTS.md) and [security policy](SECURITY.md).
