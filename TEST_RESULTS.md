@@ -2,7 +2,11 @@
 
 以下数据来自本次**本地 Windows x64 便携包**的同一份主程序。测试使用合成文件。机器路径、账号、临时文件名和逐行原始日志未纳入发布。不同时间重新编译的文件哈希可能变化。
 
-Local build tested on Windows 10 22H2 x64 with MSVC 2022, Windows PowerShell 5.1 and Python 3.12 x64. All 10 CTest suites passed. Three large-file round trips preserved the original SHA-256 values. Two crossed the 4 GiB companion threshold and used Explorer. The third used a directly launched companion. These are local results. Hosted CI, Windows 11 and files marked as downloaded still need validation.
+Local build tested on Windows 10 22H2 x64 with MSVC 2022, Windows PowerShell 5.1 and Python 3.12 x64. All 10 CTest suites passed. Three large-file round trips preserved the original SHA-256 values. Two crossed the 4 GiB companion threshold and used Explorer. The third used a directly launched companion. Windows 11 and files marked as downloaded still need validation.
+
+云端的 6 组命令行测试结果见 [GitHub Actions](https://github.com/cn-wangjianguo/ExtremeZip/actions/workflows/windows.yml)。桌面及大文件测试单独在本地运行。
+
+GitHub Actions runs the six CLI suites. For legacy compact packages, some Windows tar builds cannot read Chinese filenames on the command line. The tests pass the open file to tar through standard input. If this affects manual extraction, use the first File Explorer method in the bundled guide or Compatibility restore.
 
 ## 构建与常规测试
 

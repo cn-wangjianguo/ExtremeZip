@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import traceback
+from typing import BinaryIO
 import zipfile
 import zlib
 
@@ -54,7 +55,8 @@ def check(ok: bool, why: str) -> None:
         raise AssertionError(why)
 
 
-def run(*args: Path | str, reject: bool = False, cwd: Path | None = None) -> None:
+def run(*args: Path | str, reject: bool = False, cwd: Path | None = None,
+        stdin: BinaryIO | None = None) -> None:
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
@@ -65,7 +67,7 @@ def run(*args: Path | str, reject: bool = False, cwd: Path | None = None) -> Non
         if arg.startswith("\\\\?\\UNC\\"):
             arg = "\\\\" + arg[8:]
         cmd.append(arg.removeprefix("\\\\?\\"))
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, startupinfo=startup,
+    p = subprocess.run(cmd, cwd=cwd, stdin=stdin, capture_output=True, startupinfo=startup,
                        creationflags=subprocess.CREATE_NO_WINDOW, timeout=1800)
     # An access violation or a loader failure is not a successful rejection.
     ok = 0 < p.returncode < 0x80000000 if reject else p.returncode == 0
@@ -230,7 +232,10 @@ def extract_compact_tool(archive: Path, exe: Path) -> Path:
               and sfx.testzip() is None, "Invalid stored reader or CRC")
     tar = Path(os.environ["SystemRoot"]) / "System32" / "tar.exe"
     check(tar.is_file(), f"Windows tar not found at {tar}")
-    run(tar, "-kxf", ".\\" + exe.name, tool.name, cwd=inbox)
+    # Some Windows tar builds convert non-ANSI arguments to question marks.
+    # Open the Unicode path here and pass a seekable file handle for ZIP64.
+    with exe.open("rb") as package:
+        run(tar, "-kxf", "-", tool.name, cwd=inbox, stdin=package)
     check(set(inbox.iterdir()) == {exe, archive, tool}, "Unexpected extracted files")
     check(tool.is_file() and not tool.is_symlink() and tool.stat().st_size == size,
           "Unexpected extracted reader size or type")
