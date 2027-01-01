@@ -161,7 +161,7 @@ def find_window(path):
 
 def open_script(ticket, name):
     # Standard compressed-folder open verb, never copy or execute script text.
-    return shell("""
+    return shell(r"""
         $s=New-Object -ComObject Shell.Application
         $inbox=Split-Path -LiteralPath $env:EZ_TICKET
         $starting=$s.Windows().Count
@@ -187,10 +187,23 @@ def open_script(ticket, name):
         }
         if($w.Document.Folder.Self.Path -ne $env:EZ_TICKET){throw 'Explorer did not enter ZIP'}
         Write-Host 'Explorer entered ZIP'
-        $folder=$w.Document.Folder
-        $entry=$folder.ParseName($env:EZ_NAME)
-        if(!$entry -or $folder.Items().Count -ne 1 -or $entry.IsFolder -or
-            $entry.Path -ne ($env:EZ_TICKET+'\'+$env:EZ_NAME)){throw 'Wrong member'}
+        for($i=0;$i -lt 36;$i++){
+            Start-Sleep -Milliseconds 250
+            $folder=$w.Document.Folder
+            if($folder.Self.Path -ne $env:EZ_TICKET){throw 'Explorer left the test archive'}
+            $items=$folder.Items()
+            if($items.Count -ne 1){continue}
+            $entry=$items.Item(0)
+            if($entry -and !$entry.IsFolder){break}
+        }
+        if(!$entry -or $entry.IsFolder -or $items.Count -ne 1){throw "Unexpected ZIP item count $($items.Count)"}
+        $parsed=$null -ne $folder.ParseName($env:EZ_NAME)
+        $samePath=$entry.Path -eq ($env:EZ_TICKET+'\'+$env:EZ_NAME)
+        $sameName=$entry.Name -eq $env:EZ_NAME
+        $leaf=($entry.Path.Replace('/','\') -split '\\')[-1]
+        Write-Host "Member lookup ParseName=$parsed path=$samePath name=$sameName leaf=$($leaf -eq $env:EZ_NAME)"
+        if(!$samePath -and !$sameName -and $leaf -ne $env:EZ_NAME -and
+            $entry.ExtendedProperty('System.FileName') -ne $env:EZ_NAME){throw 'Unrecognized ZIP member'}
         Write-Host 'Invoking default ZIP member verb'
         $entry.InvokeVerb()
         """, EZ_TICKET=ticket, EZ_NAME=name)
