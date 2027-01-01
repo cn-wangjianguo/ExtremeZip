@@ -6,6 +6,23 @@ Windows 11 结果请按提交查看[浏览器下载观察](https://github.com/cn
 
 For this candidate, read each browser observation separately. A completed workflow can include a security prompt without a verified restore. The data-only test uses a separate trusted build, checks both received files and their marks before and after recovery, and verifies the restored SHA-256.
 
+### v1.9.1 Beta 首轮实测 · a0a6989
+
+下表仅对应[本次构建的代码](https://github.com/cn-wangjianguo/ExtremeZip/commit/a0a69895e9d289c1f08d4a2035e9243f0450ca2a)。Windows 11 为 Enterprise 10.0.26200 ARM64，运行 x64 应用。接收测试包由 GitHub Actions 临时提供，浏览器下载后用资源管理器组件解开，核对每个文件哈希。未代为确认任何安全提示。
+
+| 入口 | 完成情况 | 验证内容 |
+| --- | --- | --- |
+| [真实下载主程序与小型专属 EXE](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53129677208) | 各 2/2 | 主程序制作本地配对后还原。专属 EXE 还原下载的数据并保留 ZoneId=3 |
+| 同批下载的脚本 | 0/2 | CMD 带 ZoneId=3，停在打开文件安全提示。未测试确认后的行为 |
+| 云端本地生成的无标记脚本 | 0/2 | 两次出现 Access is denied，未确认具体原因 |
+| 可信主程序读取下载的两种配对 | 8/8 | 两轮 × 两种配对 × 界面和命令行。输出哈希和来源区域正确。两份原件和各自的来源标记未改变 |
+| [Windows 11 客户端回归](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53129677214) | 18/18 集成用例，3 轮界面和模拟标记回归 | 包括文件占用、配对歧义和手动选择 |
+| [Windows Server x64 构建](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53129677285) | 8/8 | 命令行回归和打包检查 |
+
+本地 Windows 10 x64 通过全部 13 组 CTest。两份独立的 5,368,709,157 字节输入分别验证无脚本和默认模式，均保留 Zstandard 压缩、只生成两份文件、还原 SHA-256 一致。无脚本组为 289 字节 ZIP 和 4,363,823,168 字节 EXE，使用带模拟区域标记的原件。默认组为 992 字节 ZIP 和 4,364,487,977 字节 EXE，经资源管理器打开本地脚本。首次默认组测试单独改了测试进程的临时目录，导致未匹配到资源管理器启动的窗口。恢复一致的临时目录并用 `--temp-dir` 指定工作区后完整通过。
+
+**Keep in Beta.** Downloaded applications and data-only restores succeeded on the ARM64 client. Downloaded scripts required user confirmation, and unmarked controls reported access denied. The two large-file round trips above were performed on Windows 10 x64.
+
 ## 历史记录 / v1.9.0 Beta only
 
 以下数据来自本次**本地 Windows x64 便携包**的同一份主程序。测试使用合成文件。机器路径、账号、临时文件名和逐行原始日志未纳入发布。不同时间重新编译的文件哈希可能变化。

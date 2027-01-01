@@ -6,13 +6,16 @@ import sys
 import tempfile
 import time
 import re
+import subprocess
+import threading
 from urllib.parse import urlsplit
 import zipfile
 import hashlib
 
-from attachment_desktop import observe, wait_for, zone, shell
+from attachment_desktop import observe, wait_for, zone, shell, find_window, report, window_status
 from integration import pack, folder, sha256, check, run
 from restricted191 import inspect_pair, open_view
+from shell_open import Opened, close
 import gui_smoke as gui
 
 
@@ -34,8 +37,8 @@ def generate():
         print(mode, "ZIP", ticket.stat().st_size, sha256(ticket), "EXE", exe.stat().st_size, sha256(exe))
 
 
-def received():
-    digest = os.environ["ARTIFACT_HASH"].lower().removeprefix("sha256:")
+def received(key="ARTIFACT_HASH"):
+    digest = os.environ[key].lower().removeprefix("sha256:")
     for path in (Path.home() / "Downloads").glob("*.zip"):
         if path.stat().st_size < 8 * 1024 * 1024 and sha256(path) == digest:
             return path
@@ -102,8 +105,8 @@ def recover_both(control, dest, case):
         print("PASS data-only restore", case, method, "SHA-256 matched, all zones = 3")
 
 
-def receive(mode):
-    path = received()
+def extract(mode, key="ARTIFACT_HASH"):
+    path = received(key)
     check(path and zone(path) == 3, "No authentic Internet mark, stopped")
     dest = Path(tempfile.mkdtemp(prefix="ez-receive-")).resolve()
     hashes = {}
@@ -125,12 +128,65 @@ def receive(mode):
     check(wait_for(lambda: all((dest / n).is_file() and sha256(dest / n) == digest
                                for n, digest in hashes.items()), 30), "Extracted hashes differ")
     print("Explorer extracted", len(hashes), "members. SHA-256 verified.")
+    return dest, hashes
+
+
+def marked_app(directory):
+    app = directory / "ExtremeZip.exe"
+    check(sha256(app) == os.environ["CONTROL_HASH"].lower() and zone(app) == 3,
+          "Expected a verified, marked candidate")
+    print("Browser delivery, candidate EXE zone =", zone(app), flush=True)
+    return app
+
+
+def combined(dest):
+    # As with a drop on the app icon, only the ZIP is passed to the main EXE.
+    # Do not launch the received companion or invoke any ZIP member.
+    directory, _ = extract("main", "APP_ARCHIVE_HASH")
+    app = marked_app(directory)
+    for case in ("script", "companion"):
+        ticket, = (dest / case).glob("*.zip")
+        package, = (dest / case).glob("*.exe")
+        def state():
+            return [(sha256(p), Path(str(p) + ":Zone.Identifier").read_bytes())
+                    for p in (app, ticket, package)]
+        check(all(zone(p) == 3 for p in (app, ticket, package)), "Missing original zone")
+        before = state()
+        folder_out = folder(dest, "combined-" + case)
+        saved = folder_out / "试验数据.txt"
+        threading.Thread(target=os.startfile, args=(str(app), "open", subprocess.list2cmdline([str(ticket)])),
+                         daemon=True).start()
+        result = wait_for(lambda: find_window(app), 45)
+        if not result:
+            report("No verified marked application, stopped. " + window_status())
+            return
+        handle, path = result
+        try:
+            process = Opened(handle, path)
+            win = gui.Window(process)
+            win.wait(lambda: all(gui.item(win.hwnd, i) for i in (gui.ZIP, gui.DATA_FILE, gui.START, gui.CANCEL))
+                     and win.idle() and Path(win.text(win.control(gui.ZIP))) == ticket
+                     and Path(win.text(win.control(gui.DATA_FILE))) == package, "Wrong selected pair")
+            check(gui.visible(win.hwnd) and not any(folder_out.iterdir()), "Expected visible confirmation")
+            win.set_output(folder_out)
+            win.click(gui.START)
+            win.wait(lambda: win.idle() and saved.is_file(), "Restore failed")
+            check(sha256(saved) == hashlib.sha256(b"tabular sample\r\n" * 22000).hexdigest()
+                  and zone(saved) == 3 and before == state(), "Unexpected digest or source zone")
+            check(gui.post(win.own(win.hwnd), gui.WM_CLOSE, 0, 0), "Could not close app")
+            check(wait_for(lambda: process.poll() is not None, 15), "Application did not close")
+            report(f"{case} | browser app + pair, automatic pairing, SHA-256 and all zones = 3", passed=True)
+        finally:
+            close(handle)
+
+
+def receive(mode):
+    dest, hashes = extract(mode)
+    if mode == "combined":
+        combined(dest)
+        return
     if mode == "main":
-        app = dest / "ExtremeZip.exe"
-        check(sha256(app) == os.environ["CONTROL_HASH"].lower() and zone(app) == 3,
-              "Expected a verified, marked candidate")
-        print("Browser delivery, candidate EXE zone =", zone(app), flush=True)
-        observe("browser", candidate=app)
+        observe("browser", candidate=marked_app(dest))
         return
     if mode == "data":
         control = control_app()
@@ -165,8 +221,33 @@ if __name__ == "__main__":
     elif mode == "browser":
         browser()
     elif mode == "local":
+        started = int(time.time())
         observe("script-local", candidate=control_app())
-    elif mode in ("main", "companion", "script", "data"):
+        # Read-only on this disposable runner. Never publish paths, event text,
+        # command lines or identities. An empty channel cannot prove a cause.
+        shell(r"""
+            $since = [DateTimeOffset]::FromUnixTimeSeconds([long]$env:TRIAL_START).LocalDateTime
+            $channels = @{
+                'AppLocker/EXE and DLL' = @(8004)
+                'AppLocker/MSI and Script' = @(8007,8029)
+                'CodeIntegrity/Operational' = @(3033,3077)
+                'Windows Defender/Operational' = @(1116,1117,1121,1123)
+            }
+            foreach ($key in $channels.Keys) {
+                $filter = @{LogName="Microsoft-Windows-$key";Id=$channels[$key];StartTime=$since}
+                try {
+                    $events = @(Get-WinEvent -FilterHashtable $filter -ErrorAction Stop)
+                    foreach ($group in ($events | Group-Object Id)) {
+                        Write-Host 'Trial events' $key 'ID' $group.Name 'count' $group.Count
+                    }
+                } catch {
+                    if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') {
+                        Write-Host 'Trial events' $key 'none'
+                    } else { Write-Host 'Trial events' $key 'unavailable' }
+                }
+            }
+        """, TRIAL_START=started).wait(timeout=20)
+    elif mode in ("main", "companion", "script", "data", "combined"):
         receive(mode)
     else:
         raise ValueError("Unknown mode")

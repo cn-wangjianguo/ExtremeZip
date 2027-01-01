@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [main, companion, script, data, local]
+        mode: [main, companion, script, data, combined, local]
         trial: [1, 2]
     env:
       ARTIFACT_HASH: ${{ matrix.mode == 'main' && needs.fixtures.outputs.appdigest || needs.fixtures.outputs.digest }}
@@ -77,5 +77,14 @@ jobs:
           Write-Host $os.Caption $os.Version ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)
           if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000) { throw 'Expected a Windows 11 client' }
           python -X utf8 -B tests/attachment_delivery.py browser
+      - name: Download the matching application in the same browser
+        if: matrix.mode == 'combined'
+        env:
+          ARTIFACT_ID: ${{ needs.fixtures.outputs.appid }}
+          ARTIFACT_HASH: ${{ needs.fixtures.outputs.appdigest }}
+          GH_READ_TOKEN: ${{ github.token }}
+        run: python -X utf8 -B tests/attachment_delivery.py browser
       - name: Check inherited zones and the normal visible open verb
+        env:
+          APP_ARCHIVE_HASH: ${{ needs.fixtures.outputs.appdigest }}
         run: python -X utf8 -B tests/attachment_delivery.py ${{ matrix.mode }}
