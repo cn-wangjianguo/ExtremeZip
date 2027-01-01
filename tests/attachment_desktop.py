@@ -65,13 +65,45 @@ def window_status():
             text = c.create_unicode_buffer(256)
             title(hwnd, text, len(text))
             for label in ("security warning", "smartscreen", "compressed (zipped)",
-                          "windows protected", "open file", "select a zip", "windows security"):
+                          "windows protected", "open file", "select a zip", "windows security",
+                          "windows powershell", "cmd.exe", "command prompt", "terminal",
+                          "极限无损压缩", "随包还原工具", "smart app control"):
                 if label in text.value.lower():
                     flags.add(label)
+            if text.value.strip().lower() == "open":
+                flags.add("file picker")
         return True
 
     g.enum_windows(inspect, 0)
     return ", ".join(sorted(flags)) or "no recognized title"
+
+
+def script_diagnostics():
+    # Only aggregate diagnostics in a disposable job. No screen captures or input.
+    shell(r"""
+        foreach($name in 'cmd','powershell','WindowsTerminal','ExtremeZip-*'){
+            Write-Host $name 'instance count' @(Get-Process $name -ErrorAction SilentlyContinue).Count
+        }
+        Write-Host 'Reader files' @(Get-ChildItem $env:TEMP -Filter ExtremeZip-*.exe).Count
+        Add-Type -AssemblyName UIAutomationClient
+        $root=[Windows.Automation.AutomationElement]::RootElement
+        $all=[Windows.Automation.Condition]::TrueCondition
+        foreach($w in $root.FindAll([Windows.Automation.TreeScope]::Children,$all)){
+            if($w.Current.ClassName -notin 'ConsoleWindowClass','CASCADIA_HOSTING_WINDOW_CLASS'){continue}
+            foreach($element in $w.FindAll([Windows.Automation.TreeScope]::Subtree,$all)){
+                $obj=$null
+                if($element.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern,[ref]$obj)){
+                    $text=$obj.DocumentRange.GetText(8192)
+                    foreach($label in 'ParserError','Exception','UnauthorizedAccess','cannot find',
+                        'is not recognized','access is denied','Press any key','not supported',
+                        'file name','security policy','BadImageFormat','positional parameter',
+                        'SHA256','CommandNotFound','failed to start','PathTooLong'){
+                        if($text -match $label){Write-Host 'Console diagnostic' $label}
+                    }
+                }
+            }
+        }
+    """).wait(timeout=25)
 
 
 def shell(code, **variables):
@@ -209,7 +241,7 @@ def open_script(ticket, name):
         """, EZ_TICKET=ticket, EZ_NAME=name)
 
 
-def observe(route):
+def observe(route, delivered=None):
     # Explorer expands the 8.3 user profile component used in hosted TEMP.
     short = Path(tempfile.mkdtemp(prefix="ez-attachment-"))
     root = short.resolve(strict=True)
@@ -221,7 +253,15 @@ def observe(route):
     inbox = folder(root, "接收")
     script = route in ("script", "script-local")
     main = route in ("browser", "main-synthetic")
-    if route == "browser":
+    if delivered is not None:
+        inbox = delivered
+        ticket, = inbox.glob("*.zip")
+        exe, = inbox.glob("*.exe")
+        print(f"Browser delivery, EXE zone = {zone(exe)}, ZIP zone = {zone(ticket)}", flush=True)
+        if zone(ticket) != 3 or zone(exe) != 3:
+            report("Missing expected Internet mark on a received file, stopped before launch")
+            return
+    elif route == "browser":
         exe = browser_download(root)
         if not exe:
             return
@@ -266,6 +306,8 @@ def observe(route):
         result = wait_for(lambda: find_window(exe), 45)
     if not result:
         report("No verified app window within the observation interval. " + window_status())
+        if route == "script-local":
+            script_diagnostics()
         return
     handle, path = result
     try:
