@@ -12,6 +12,8 @@ import hashlib
 
 from attachment_desktop import observe, wait_for, zone, shell
 from integration import pack, folder, sha256, check, run
+from restricted191 import inspect_pair, open_view
+import gui_smoke as gui
 
 
 def generate():
@@ -22,7 +24,13 @@ def generate():
         f.write(b"tabular sample\r\n" * 22000)
     app = Path("build/Release/ExtremeZip.exe").resolve(strict=True)
     for mode in ("companion", "script"):
-        ticket, exe = pack(app, folder(root, mode), [source], script=mode == "script")
+        inbox = folder(root, mode)
+        if mode == "companion":
+            run(app, "--pack-no-script", inbox, source)
+            ticket, exe = inspect_pair(inbox)
+        else:
+            ticket, exe = pack(app, inbox, [source], script=True)
+        check(len(list(inbox.iterdir())) == 2 and ticket.stat().st_size <= 1000, "Pair size")
         print(mode, "ZIP", ticket.stat().st_size, sha256(ticket), "EXE", exe.stat().st_size, sha256(exe))
 
 
@@ -59,6 +67,41 @@ def browser():
     print("Browser artifact digest verified, outer ZIP zone =", zone(download))
 
 
+def control_app():
+    control = Path(os.environ["RUNNER_TEMP"]) / "control/ExtremeZip.exe"
+    check(sha256(control) == os.environ["CONTROL_HASH"].lower() and zone(control) == "absent",
+          "Expected the trusted build from this run")
+    return control
+
+
+def recover_both(control, dest, case):
+    inbox = dest / case
+    ticket, = inbox.glob("*.zip")
+    exe, = inbox.glob("*.exe")
+    check(zone(exe) == 3 and zone(ticket) == 3, "Missing actual Internet mark")
+    def fingerprint():
+        return [(sha256(p), Path(str(p) + ":Zone.Identifier").read_bytes()) for p in (ticket, exe)]
+    before = fingerprint()
+    for method in ("cli", "gui"):
+        output = folder(dest, method + "-" + case)
+        saved = output / "试验数据.txt"
+        if method == "cli":
+            run(control, "--recover", exe, ticket, output)
+        else:
+            with open_view(control, ticket) as win:
+                win.wait(lambda: Path(win.text(win.control(gui.ZIP))) == ticket and
+                         Path(win.text(win.control(gui.DATA_FILE))) == exe, "Auto-pair failed")
+                win.set_output(output)
+                win.wait(win.idle, "Start unavailable")
+                check(not any(output.iterdir()), "Unconfirmed output")
+                win.click(gui.START)
+                win.wait(lambda: win.idle() and saved.is_file(), "GUI restore failed")
+        check(sha256(saved) == hashlib.sha256(b"tabular sample\r\n" * 22000).hexdigest(),
+              "Unexpected output SHA-256")
+        check(zone(saved) == 3 and fingerprint() == before, "Zone or originals changed")
+        print("PASS data-only restore", case, method, "SHA-256 matched, all zones = 3")
+
+
 def receive(mode):
     path = received()
     check(path and zone(path) == 3, "No authentic Internet mark, stopped")
@@ -67,7 +110,9 @@ def receive(mode):
     with zipfile.ZipFile(path) as z:
         expected = {f"{d}/{f}" for d in ("companion", "script")
                     for f in ("专属解压器.exe", "试验数据.zip")}
-        check(set(z.namelist()) == expected and len(z.namelist()) == 4, "Unexpected members")
+        if mode == "main":
+            expected = {"ExtremeZip.exe"}
+        check(set(z.namelist()) == expected and len(z.namelist()) == len(expected), "Unexpected members")
         for item in z.infolist():
             check(item.file_size < 4 * 1024 * 1024, "Unexpected size")
             hashes[item.filename] = hashlib.sha256(z.read(item)).hexdigest()
@@ -79,23 +124,18 @@ def receive(mode):
     check(helper.wait(timeout=45) == 0, "Shell extraction did not complete")
     check(wait_for(lambda: all((dest / n).is_file() and sha256(dest / n) == digest
                                for n, digest in hashes.items()), 30), "Extracted hashes differ")
-    print("Explorer extracted all four members. SHA-256 verified.")
+    print("Explorer extracted", len(hashes), "members. SHA-256 verified.")
+    if mode == "main":
+        app = dest / "ExtremeZip.exe"
+        check(sha256(app) == os.environ["CONTROL_HASH"].lower() and zone(app) == 3,
+              "Expected a verified, marked candidate")
+        print("Browser delivery, candidate EXE zone =", zone(app), flush=True)
+        observe("browser", candidate=app)
+        return
     if mode == "data":
-        control = Path(os.environ["RUNNER_TEMP"]) / "control/ExtremeZip.exe"
-        check(sha256(control) == os.environ["CONTROL_HASH"].lower() and zone(control) == "absent",
-              "Expected the trusted build from this run")
+        control = control_app()
         for case in ("companion", "script"):
-            inbox = dest / case
-            ticket, = inbox.glob("*.zip")
-            exe, = inbox.glob("*.exe")
-            check(zone(exe) == 3 and zone(ticket) == 3, "Missing actual Internet mark")
-            output = folder(dest, "output-" + case)
-            run(control, "--recover", exe, ticket, output)
-            saved = output / "试验数据.txt"
-            check(sha256(saved) == hashlib.sha256(b"tabular sample\r\n" * 22000).hexdigest(),
-                  "Unexpected output SHA-256")
-            check(zone(saved) == 3 and zone(exe) == 3 and zone(ticket) == 3, "Lost zone")
-            print("PASS data-only restore", case, "SHA-256 matched, all zones = 3")
+            recover_both(control, dest, case)
         return
     for name in hashes:
         if name.startswith(mode + "/"):
@@ -124,7 +164,9 @@ if __name__ == "__main__":
         generate()
     elif mode == "browser":
         browser()
-    elif mode in ("companion", "script", "data"):
+    elif mode == "local":
+        observe("script-local", candidate=control_app())
+    elif mode in ("main", "companion", "script", "data"):
         receive(mode)
     else:
         raise ValueError("Unknown mode")

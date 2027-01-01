@@ -1,4 +1,12 @@
-# ExtremeZip v1.9.0 Beta · 测试记录 / Test results
+# ExtremeZip v1.9.1 Beta · 测试记录 / Test results
+
+候选版的[本地回归脚本](tests/restricted191.py)覆盖无脚本打包、文件锁、配对错误、重名副本及按 ZIP 自动匹配。附加参数 `--large` 使用 5 GiB 加 37 字节的合成输入，要求压缩后专属 EXE 仍超过 4 GiB，并核对还原内容的 SHA-256 和来源标记。该项只在本地单独运行。
+
+Windows 11 结果请按提交查看[浏览器下载观察](https://github.com/cn-wangjianguo/ExtremeZip/actions/workflows/receive-pairs.yml)和[客户端回归](https://github.com/cn-wangjianguo/ExtremeZip/actions/workflows/windows-client.yml)。浏览器测试使用保留一天的候选程序和合成配对。遇到安全提示时不代替用户确认。请单独核对每项 `OBSERVATION`，工作流正常结束也可能表示已记录拦截。ARM64 客户端运行 x64 程序的结果不能代替原生 x64 验收。
+
+For this candidate, read each browser observation separately. A completed workflow can include a security prompt without a verified restore. The data-only test uses a separate trusted build, checks both received files and their marks before and after recovery, and verifies the restored SHA-256.
+
+## 历史记录 / v1.9.0 Beta only
 
 以下数据来自本次**本地 Windows x64 便携包**的同一份主程序。测试使用合成文件。机器路径、账号、临时文件名和逐行原始日志未纳入发布。不同时间重新编译的文件哈希可能变化。
 

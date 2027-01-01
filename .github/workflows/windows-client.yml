@@ -132,6 +132,8 @@ jobs:
             "Candidate iteration $i"
             python -X utf8 -B tests/gui_smoke.py $env:CANDIDATE
             if ($LASTEXITCODE) { throw 'GUI test failed' }
+            python -X utf8 -B tests/restricted191.py $env:CANDIDATE
+            if ($LASTEXITCODE) { throw 'No-script / ZIP opening tests failed' }
             python -X utf8 -B tests/download_zone.py $env:CANDIDATE
             if ($LASTEXITCODE) { throw 'Zone propagation test failed' }
             $report = python -X utf8 -B tests/client_origin.py $env:CANDIDATE

@@ -216,6 +216,37 @@ Path findZip(const Path& exe, const Job* job) {
     return {};
 }
 
+Path findPackageForZip(const Path& ticket) {
+    // Discovery is a hint. Never start any neighboring file or use its name
+    // alone to pair. restore() reopens and verifies both originals on Start.
+    try {
+        const auto zip=absolutePath(ticket);
+        File hint(zip);
+        auto length=hint.size();
+        if (length<zipLength(92) || length>zipLength(maxIndex,maxToolSize)) return {};
+        Id regular{},launcher{};
+        hint.seek(38+8); // pair.bin local header + format tag
+        hint.read(regular.data(),DWORD(regular.size()));
+        hint.seek(length-launchIdFromEnd);
+        hint.read(launcher.data(),DWORD(launcher.size()));
+        const auto dir=zip.parent_path();
+        Path match;
+        for (const auto& name: children(dir,nullptr,L"专属解压器*.exe")) {
+            try {
+                auto path=dir/name;
+                File package(path);
+                const auto footer=readFooter(package);
+                if (footer.id!=(footer.launcher() ? launcher : regular)) continue;
+                U64 zipSize{};
+                readIndex(zip,package,footer,package.size(),zipSize);
+                if (!match.empty()) return {}; // several valid copies: let the user choose
+                match=path;
+            } catch (const std::runtime_error&) { /* Not a readable pair. */ }
+        }
+        return match;
+    } catch (const std::runtime_error&) { return {}; }
+}
+
 bool isBareReader() {
     // Both variants use the exact same compiled program. Only a packaged
     // reader has a payload ending in a valid footer. Never execute that data.

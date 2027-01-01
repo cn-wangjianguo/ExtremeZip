@@ -241,7 +241,7 @@ def open_script(ticket, name):
         """, EZ_TICKET=ticket, EZ_NAME=name)
 
 
-def observe(route, delivered=None):
+def observe(route, delivered=None, *, candidate=None):
     # Explorer expands the 8.3 user profile component used in hosted TEMP.
     short = Path(tempfile.mkdtemp(prefix="ez-attachment-"))
     root = short.resolve(strict=True)
@@ -262,7 +262,7 @@ def observe(route, delivered=None):
             report("Missing expected Internet mark on a received file, stopped before launch")
             return
     elif route == "browser":
-        exe = browser_download(root)
+        exe = candidate or browser_download(root)
         if not exe:
             return
     elif route == "main-synthetic":
@@ -270,7 +270,7 @@ def observe(route, delivered=None):
         add_test_mark(exe)
         print("Synthetic Internet mark on the verified Beta executable", flush=True)
     else:
-        ticket, exe = pack(control(root), inbox, [src], script=script)
+        ticket, exe = pack(candidate or control(root), inbox, [src], script=script)
         if route != "script-local":
             for path in (ticket, exe):
                 add_test_mark(path)
@@ -305,8 +305,12 @@ def observe(route, delivered=None):
         threading.Thread(target=os.startfile, args=(str(exe),), daemon=True).start()
         result = wait_for(lambda: find_window(exe), 45)
     if not result:
-        report("No verified app window within the observation interval. " + window_status())
-        if route == "script-local":
+        status = window_status()
+        warning = any(k in status for k in ("security warning", "smartscreen", "windows protected",
+                                            "windows security", "smart app control"))
+        report(("Security prompt observed, no interaction. " if warning else
+                "No verified app window within the observation interval. ") + status)
+        if script and not warning:
             script_diagnostics()
         return
     handle, path = result

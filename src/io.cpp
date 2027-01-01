@@ -41,6 +41,8 @@ std::wstring sizeText(U64 n) {
     std::wstring detail = msg;
     if (code == ERROR_DISK_FULL || code == ERROR_HANDLE_DISK_FULL) detail = L"磁盘空间不足，请更换目录或释放空间。";
     if (code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS) detail = L"目标已存在，未覆盖。";
+    if (code == ERROR_ACCESS_DENIED)
+        detail = L"访问被拒绝。请检查能否读取原件，选择有写入权限的空目录。若系统阻止操作，请停止并联系管理员。";
     if (code == ERROR_ACCESS_DISABLED_BY_POLICY) detail = L"系统策略已阻止操作。请停止使用该文件并联系管理员。";
     if (code == ERROR_VIRUS_INFECTED || code == ERROR_VIRUS_DELETED)
         detail = L"安全软件已拦截或移除文件。请停止操作并查看保护记录。";

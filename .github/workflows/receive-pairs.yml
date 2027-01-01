@@ -1,4 +1,4 @@
-name: Receive two synthetic pairs through the browser
+name: Windows 11 browser delivery and restricted recovery
 on:
   push:
     branches: [test/windows-11-compat]
@@ -16,6 +16,8 @@ jobs:
       digest: ${{ steps.upload.outputs.artifact-digest }}
       application: ${{ steps.app.outputs.sha256 }}
       appname: ${{ steps.app.outputs.name }}
+      appid: ${{ steps.reader.outputs.artifact-id }}
+      appdigest: ${{ steps.reader.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -25,7 +27,8 @@ jobs:
         run: |
           "sha256=$((Get-FileHash build/Release/ExtremeZip.exe).Hash)" >> $env:GITHUB_OUTPUT
           "name=compatibility-reader-$env:GITHUB_RUN_ATTEMPT" >> $env:GITHUB_OUTPUT
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - id: reader
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ steps.app.outputs.name }}
           path: build/Release/ExtremeZip.exe
@@ -50,21 +53,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [companion, script, data]
+        mode: [main, companion, script, data, local]
         trial: [1, 2]
+    env:
+      ARTIFACT_HASH: ${{ matrix.mode == 'main' && needs.fixtures.outputs.appdigest || needs.fixtures.outputs.digest }}
+      CONTROL_HASH: ${{ needs.fixtures.outputs.application }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - if: matrix.mode == 'data'
+      - if: matrix.mode == 'data' || matrix.mode == 'local'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: ${{ needs.fixtures.outputs.appname }}
           path: ${{ runner.temp }}/control
       - name: Download the verified build artifact through the default browser
+        if: matrix.mode != 'local'
         env:
-          ARTIFACT_ID: ${{ needs.fixtures.outputs.identifier }}
-          ARTIFACT_HASH: ${{ needs.fixtures.outputs.digest }}
+          ARTIFACT_ID: ${{ matrix.mode == 'main' && needs.fixtures.outputs.appid || needs.fixtures.outputs.identifier }}
           GH_READ_TOKEN: ${{ github.token }}
         run: |
           $os = Get-CimInstance Win32_OperatingSystem
@@ -72,7 +78,4 @@ jobs:
           if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000) { throw 'Expected a Windows 11 client' }
           python -X utf8 -B tests/attachment_delivery.py browser
       - name: Check inherited zones and the normal visible open verb
-        env:
-          ARTIFACT_HASH: ${{ needs.fixtures.outputs.digest }}
-          CONTROL_HASH: ${{ needs.fixtures.outputs.application }}
         run: python -X utf8 -B tests/attachment_delivery.py ${{ matrix.mode }}

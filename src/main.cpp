@@ -56,10 +56,26 @@ int launch(HINSTANCE instance,int show,int argc,wchar_t** argv) {
     if (argc==4 && op==L"--restore") result = restore(self(),zip(argv[2]),argv[3],job);
     else if (argc==5 && op==L"--recover") result = restore(argv[2],zip(argv[3]),argv[4],job);
 #else
-    if (argc>=4 && (op==L"--pack" || op==L"--pack-portable" || op==L"--pack-compact" || op==L"--pack-script")) {
+    // Explorer "Open with" or a drop onto the trusted application icon.
+    // This only pre-fills the GUI. No file association or automatic restore.
+    if ((argc==2 || argc==3) && op.rfind(L"--",0)!=0) {
+        Path package,ticket;
+        for (int i=1; i<argc; ++i) {
+            const Path p = absolutePath(argv[i]);
+            auto ext=p.extension().native();
+            if (!_wcsicmp(ext.c_str(),L".zip") && ticket.empty()) ticket=p;
+            else if (!_wcsicmp(ext.c_str(),L".exe") && package.empty()) package=p;
+            else fail(L"请选择一个配对 ZIP，或同时选择同组 ZIP 和专属 EXE。");
+        }
+        if (ticket.empty()) fail(L"请用主程序打开配对 ZIP。");
+        return gui(instance,show,false,package,ticket);
+    }
+    if (argc>=4 && (op==L"--pack" || op==L"--pack-portable" || op==L"--pack-compact" ||
+                    op==L"--pack-script" || op==L"--pack-no-script")) {
         // The old portable switch also uses the compact, sub-1 KB ZIP now.
         job.compact = op==L"--pack-compact" || op==L"--pack-portable";
         job.forceLauncher = op==L"--pack-script";
+        job.noScript = op==L"--pack-no-script";
         const int dir=parsePackOptions(argc,argv,job);
         result = pack({argv+dir+1,argv+argc},argv[dir],job);
     }
@@ -68,7 +84,10 @@ int launch(HINSTANCE instance,int show,int argc,wchar_t** argv) {
     else fail(L"参数错误，请参阅 README。");
     logEvent(op + L" 完成，文件数 " + std::to_wstring(result.files));
     if (op.rfind(L"--pack",0)==0) {
-        std::string warn = result.launcher ? "两份原件放在一起，确认来源可信后用文件资源管理器打开 ZIP，双击 Restore-*.cmd。\r\n" :
+        std::string warn = result.noScript ?
+            "无脚本配对。请保留两份原件，用可信的 ExtremeZip 打开 ZIP 进行兼容还原。\r\n" :
+            result.launcher ?
+            "请保留两份原件。仅在来源可信、系统允许时用资源管理器打开 ZIP 内的脚本。也可用可信的 ExtremeZip 打开 ZIP 进行兼容还原。\r\n" :
             job.compact || result.package >= portableThreshold ?
             "紧凑模式。请保留两个文件，按小 ZIP 内的 README.txt 提取还原工具。\r\n" :
             "请保留两个文件，确认来源可信后可打开专属 EXE 还原。\r\n";

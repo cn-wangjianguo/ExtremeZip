@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(ExtremeZip VERSION 1.9.0 LANGUAGES C CXX RC)
+project(ExtremeZip VERSION 1.9.1 LANGUAGES C CXX RC)
 if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "Use MSVC x64 on Windows.")
 endif()
@@ -46,9 +46,13 @@ if(BUILD_TESTING)
       add_test(NAME ${test} COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
                "${CMAKE_CURRENT_SOURCE_DIR}/tests/${test}.py" "$<TARGET_FILE:ExtremeZip>")
     endforeach()
-    set_tests_properties(integration adversarial compression negative15 settings16 smart17 download_zone
+    foreach(part cli gui)
+      add_test(NAME restricted191_${part} COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
+               "${CMAKE_CURRENT_SOURCE_DIR}/tests/restricted191.py" "$<TARGET_FILE:ExtremeZip>" "--${part}")
+    endforeach()
+    set_tests_properties(integration adversarial compression negative15 settings16 smart17 download_zone restricted191_cli
                          PROPERTIES LABELS "cli" TIMEOUT 600)
-    set_tests_properties(native_checks precheck18 gui_smoke gui16
+    set_tests_properties(native_checks precheck18 gui_smoke gui16 restricted191_gui
                          PROPERTIES LABELS "desktop" TIMEOUT 300)
   endif()
 endif()
