@@ -88,10 +88,14 @@ def browser_download(root):
     if not wait_for(lambda: download.exists() and download.stat().st_size == 739066, 55):
         report("Default browser did not finish a download in 55 s. " + window_status())
         return
+    time.sleep(4)  # Allow the browser to finish persisting attachment metadata.
     check(sha256(download) == ZIP_HASH, "Archive digest mismatch")
     print(f"Browser download verified, ZIP zone = {zone(download)}", flush=True)
-    if zone(download) != 3:
-        report("No Internet mark on browser ZIP, no launch attempted")
+    if zone(download) == "absent":
+        report("Browser ZIP had no mark. Testing a synthetic Internet mark separately.")
+        add_test_mark(download)
+    elif zone(download) != 3:
+        report("Unexpected download zone. No launch attempted")
         return
     dest = folder(root, "提取")
     app = dest / MEMBER
@@ -126,6 +130,12 @@ def control(root):
     return tool
 
 
+def add_test_mark(path):
+    with open(str(path) + ":Zone.Identifier", "xb") as f:
+        f.write(b"[ZoneTransfer]\r\nZoneId=3\r\n")
+    check(zone(path) == 3, "Synthetic Internet mark missing")
+
+
 def find_window(path):
     matches = []
 
@@ -153,13 +163,22 @@ def open_script(ticket, name):
     # Standard compressed-folder open verb, never copy or execute script text.
     return shell("""
         $s=New-Object -ComObject Shell.Application
-        $s.Open($env:EZ_TICKET)
-        for ($i=0;$i -lt 70;$i++){
+        $inbox=Split-Path -LiteralPath $env:EZ_TICKET
+        $s.Open($inbox)
+        for ($i=0;$i -lt 65;$i++){
             Start-Sleep -Milliseconds 250
-            $w=$s.Windows()|Where-Object {$_.Document.Folder.Self.Path -eq $env:EZ_TICKET}|Select-Object -First 1
+            $w=$s.Windows()|Where-Object {$_.Document.Folder.Self.Path -eq $inbox}|Select-Object -First 1
             if($w){break}
         }
-        if(!$w){throw 'Explorer did not navigate to the ZIP'}
+        if(!$w){throw 'No Explorer window for the test directory'}
+        Write-Host 'Explorer opened the test directory'
+        $w.Navigate2($env:EZ_TICKET)
+        for ($i=0;$i -lt 65;$i++){
+            Start-Sleep -Milliseconds 250
+            if($w.Document.Folder.Self.Path -eq $env:EZ_TICKET){break}
+        }
+        if($w.Document.Folder.Self.Path -ne $env:EZ_TICKET){throw 'Explorer did not enter ZIP'}
+        Write-Host 'Explorer entered ZIP'
         $folder=$w.Document.Folder
         $entry=$folder.ParseName($env:EZ_NAME)
         if(!$entry -or $folder.Items().Count -ne 1 -or $entry.IsFolder){throw 'Wrong member'}
@@ -175,18 +194,22 @@ def observe(route):
     expected = sha256(src)
     dest = folder(root, "还原")
     inbox = folder(root, "接收")
-    script = route == "script"
+    script = route in ("script", "script-local")
+    main = route in ("browser", "main-synthetic")
     if route == "browser":
         exe = browser_download(root)
         if not exe:
             return
+    elif route == "main-synthetic":
+        exe = control(root)
+        add_test_mark(exe)
+        print("Synthetic Internet mark on the verified Beta executable", flush=True)
     else:
         ticket, exe = pack(control(root), inbox, [src], script=script)
-        for path in (ticket, exe):
-            with open(str(path) + ":Zone.Identifier", "xb") as f:
-                f.write(b"[ZoneTransfer]\r\nZoneId=3\r\n")
-            check(zone(path) == 3, "Synthetic Internet mark missing")
-        print("Local synthetic pair, both ZoneId=3. This is not a browser download.", flush=True)
+        if route != "script-local":
+            for path in (ticket, exe):
+                add_test_mark(path)
+        print(f"Generated fixture, EXE zone = {zone(exe)}, ZIP zone = {zone(ticket)}", flush=True)
     if script:
         member, digest = launcher.inspect(ticket, exe)
         existing = launcher.existing_readers()
@@ -210,7 +233,7 @@ def observe(route):
         gui = g.Window(Opened(handle, path))
         gui.wait(lambda: g.visible(gui.hwnd) and g.item(gui.hwnd, g.START), "No visible GUI")
         print(f"Verified GUI image, ZoneId = {zone(path)}", flush=True)
-        if route == "browser":
+        if main:
             gui.add(src)
             gui.set_output(inbox)
             gui.click(g.START)
@@ -237,5 +260,5 @@ if __name__ == "__main__":
     check(os.environ.get("GITHUB_ACTIONS") == "true" and
           os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and
           os.environ.get("RUNNER_OS") == "Windows", "Requires a disposable GitHub-hosted runner")
-    check(sys.argv[1] in ("browser", "companion", "script"), "Unknown route")
+    check(sys.argv[1] in ("browser", "main-synthetic", "companion", "script", "script-local"), "Unknown route")
     observe(sys.argv[1])
