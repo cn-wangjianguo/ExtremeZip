@@ -1,0 +1,241 @@
+"""Evidence only, on fresh GitHub-hosted Windows clients. Never answer security UI."""
+from __future__ import annotations
+
+import ctypes as c
+from ctypes import wintypes as w
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+import zipfile
+
+import gui_smoke as g
+import launch14 as launcher
+from integration import check, folder, pack, sha256
+from shell_open import Opened, close
+
+
+ARCHIVE = "ExtremeZip-v1.9.0-beta-windows-x64.zip"
+URL = "https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.0-beta/" + ARCHIVE
+ZIP_HASH = "23bd63e460181bcd76a82f8e50a7460f3335f03113abee203015c34ebe542320"
+APP_HASH = "0ae908793bf8a13c50774b7a9051da1de7ce4cda5d305220d268d0ff1ec10e1c"
+MEMBER = "ExtremeZip-v1.9.0-beta/ExtremeZip.exe"
+SHELL = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+
+
+def zone(path):
+    try:
+        lines = Path(str(path) + ":Zone.Identifier").read_bytes().lower().splitlines()
+        return next((n for n in range(5) if f"zoneid={n}".encode() in lines), "unknown")
+    except FileNotFoundError:
+        return "absent"
+
+
+def wait_for(test, seconds):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if value := test():
+            return value
+        time.sleep(0.35)
+    return None
+
+
+def report(value, passed=False):
+    message = f"{sys.argv[1]} | {value}"
+    print("OBSERVATION " + message, flush=True)
+    if not passed:
+        print("::warning::" + message, flush=True)
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as log:
+        print(message, file=log)
+
+
+def window_status():
+    # Report only the presence of known security surfaces. Never activate them.
+    flags = set()
+    title = g.api("GetWindowTextW", c.c_int, w.HWND, w.LPWSTR, c.c_int)
+
+    @g.callback
+    def inspect(hwnd, _):
+        if g.visible(hwnd):
+            text = c.create_unicode_buffer(256)
+            title(hwnd, text, len(text))
+            for label in ("security warning", "smartscreen", "compressed (zipped)",
+                          "windows protected", "open file", "select a zip", "windows security"):
+                if label in text.value.lower():
+                    flags.add(label)
+        return True
+
+    g.enum_windows(inspect, 0)
+    return ", ".join(sorted(flags)) or "no recognized title"
+
+
+def shell(code, **variables):
+    return subprocess.Popen([SHELL, "-NoProfile", "-Command",
+                             "$ErrorActionPreference='Stop'; " + code],
+                            env=dict(os.environ, **{k: str(v) for k, v in variables.items()}))
+
+
+def browser_download(root):
+    download = Path.home() / "Downloads" / ARCHIVE
+    check(not download.exists(), "Expected fresh runner")
+    # Default browser, normal settings. Do not interact with any prompt.
+    os.startfile(URL)
+    if not wait_for(lambda: download.exists() and download.stat().st_size == 739066, 55):
+        report("Default browser did not finish a download in 55 s. " + window_status())
+        return
+    check(sha256(download) == ZIP_HASH, "Archive digest mismatch")
+    print(f"Browser download verified, ZIP zone = {zone(download)}", flush=True)
+    if zone(download) != 3:
+        report("No Internet mark on browser ZIP, no launch attempted")
+        return
+    dest = folder(root, "提取")
+    app = dest / MEMBER
+    process = shell("""
+        $s=New-Object -ComObject Shell.Application
+        $from=$s.NameSpace($env:EZ_DOWNLOAD)
+        $to=$s.NameSpace($env:EZ_EXTRACT)
+        $to.CopyHere($from.Items(),0)
+        """, EZ_DOWNLOAD=download, EZ_EXTRACT=dest)
+    if not wait_for(lambda: app.exists() and app.stat().st_size == 1775104, 45):
+        report(f"ZIP zone 3, no complete Explorer extraction. {window_status()}")
+        return
+    check(process.wait(timeout=30) == 0 and sha256(app) == APP_HASH, "Extraction failed")
+    print(f"Shell extraction verified, application zone = {zone(app)}", flush=True)
+    if zone(app) != 3:
+        report("Explorer output lacks the expected mark. No launch attempted")
+        return
+    return app
+
+
+def control(root):
+    # Separate control from the browser path. Operate only on the pinned release.
+    archive = root / ARCHIVE
+    urllib.request.urlretrieve(URL, archive)
+    check(sha256(archive) == ZIP_HASH and zone(archive) == "absent", "Unexpected control")
+    with zipfile.ZipFile(archive) as z:
+        data = z.read(MEMBER)
+    check(hashlib.sha256(data).hexdigest() == APP_HASH, "Unexpected control executable")
+    tool = root / "ExtremeZip.exe"
+    with tool.open("xb") as out:
+        out.write(data)
+    return tool
+
+
+def find_window(path):
+    matches = []
+
+    @g.callback
+    def visit(hwnd, _):
+        name = c.create_unicode_buffer(128)
+        g.get_class(hwnd, name, len(name))
+        if name.value == g.WINDOW_CLASS and g.visible(hwnd):
+            handle = launcher.open_process(0x101000, False, g.pid(hwnd))
+            if handle:
+                try:
+                    Opened(handle, path)  # samefile check
+                    matches.append(handle)
+                    return False
+                except (AssertionError, OSError):
+                    close(handle)
+        return True
+
+    g.enum_windows(visit, 0)
+    if matches:
+        return matches[0], path
+
+
+def open_script(ticket, name):
+    # Standard compressed-folder open verb, never copy or execute script text.
+    return shell("""
+        $s=New-Object -ComObject Shell.Application
+        $s.Open($env:EZ_TICKET)
+        for ($i=0;$i -lt 70;$i++){
+            Start-Sleep -Milliseconds 250
+            $w=$s.Windows()|Where-Object {$_.Document.Folder.Self.Path -eq $env:EZ_TICKET}|Select-Object -First 1
+            if($w){break}
+        }
+        if(!$w){throw 'Explorer did not navigate to the ZIP'}
+        $folder=$w.Document.Folder
+        $entry=$folder.ParseName($env:EZ_NAME)
+        if(!$entry -or $folder.Items().Count -ne 1 -or $entry.IsFolder){throw 'Wrong member'}
+        Write-Host 'Invoking default ZIP member verb'
+        $entry.InvokeVerb()
+        """, EZ_TICKET=ticket, EZ_NAME=name)
+
+
+def observe(route):
+    root = Path(tempfile.mkdtemp(prefix="ez-attachment-"))
+    src = root / "试验数据.txt"
+    src.write_bytes(b"tabular sample\r\n" * 22000)
+    expected = sha256(src)
+    dest = folder(root, "还原")
+    inbox = folder(root, "接收")
+    script = route == "script"
+    if route == "browser":
+        exe = browser_download(root)
+        if not exe:
+            return
+    else:
+        ticket, exe = pack(control(root), inbox, [src], script=script)
+        for path in (ticket, exe):
+            with open(str(path) + ":Zone.Identifier", "xb") as f:
+                f.write(b"[ZoneTransfer]\r\nZoneId=3\r\n")
+            check(zone(path) == 3, "Synthetic Internet mark missing")
+        print("Local synthetic pair, both ZoneId=3. This is not a browser download.", flush=True)
+    if script:
+        member, digest = launcher.inspect(ticket, exe)
+        existing = launcher.existing_readers()
+        helper = open_script(ticket, member)
+
+        def lookup():
+            handle, tool = launcher.locate(digest, existing, (exe, ticket))
+            return (handle, tool) if handle else None
+
+        result = wait_for(lookup, 55)
+        print("Explorer helper exit:", helper.poll(), flush=True)
+    else:
+        # A normal default-verb request can be held by a system prompt.
+        threading.Thread(target=os.startfile, args=(str(exe),), daemon=True).start()
+        result = wait_for(lambda: find_window(exe), 45)
+    if not result:
+        report("No verified app window within the observation interval. " + window_status())
+        return
+    handle, path = result
+    try:
+        gui = g.Window(Opened(handle, path))
+        gui.wait(lambda: g.visible(gui.hwnd) and g.item(gui.hwnd, g.START), "No visible GUI")
+        print(f"Verified GUI image, ZoneId = {zone(path)}", flush=True)
+        if route == "browser":
+            gui.add(src)
+            gui.set_output(inbox)
+            gui.click(g.START)
+            gui.wait(lambda: gui.idle() and len(list(inbox.iterdir())) == 2, "Pack failed")
+            ticket, = inbox.glob("*.zip")
+            companion, = inbox.glob("*.exe")
+            gui.click(111)
+            gui.set_path(g.DATA_FILE, companion)
+            gui.set_path(g.ZIP, ticket)
+        gui.wait(lambda: gui.idle() and Path(gui.text(gui.control(g.ZIP))) == ticket,
+                 "Pair not ready")
+        gui.set_output(dest)
+        gui.click(g.START)
+        saved = dest / src.name
+        gui.wait(lambda: gui.idle() and saved.exists(), "No output")
+        check(sha256(saved) == expected and sha256(src) == expected, "Digest mismatch")
+        report(f"Verified UI and restore SHA-256. Output zone = {zone(saved)}", passed=True)
+        g.post(gui.own(gui.hwnd), g.WM_CLOSE, 0, 0)
+    finally:
+        close(handle)
+
+
+if __name__ == "__main__":
+    check(os.environ.get("GITHUB_ACTIONS") == "true" and
+          os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and
+          os.environ.get("RUNNER_OS") == "Windows", "Requires a disposable GitHub-hosted runner")
+    check(sys.argv[1] in ("browser", "companion", "script"), "Unknown route")
+    observe(sys.argv[1])

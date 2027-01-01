@@ -134,7 +134,7 @@ void Window::paint(HDC dc) {
     txt(heading,ink,84,10,w-250,34,portable ? L"随包还原工具" : reader ? L"专属解压器" : unpack ? L"兼容还原" : L"极限无损压缩");
     txt(captionFont,muted,85,43,w-252,23,portable ? L"读取原始 ZIP 和专属 EXE，无需启动大文件或安装主程序" :
         reader ? L"需要与本解压器配对的原始 ZIP 文件" :
-        unpack ? L"直接读取 EXE 中的数据，适用于无法启动的大文件" : L"Zstandard 多线程压缩，发送时请同时保留 ZIP 和 EXE");
+        unpack ? L"直接读取配对数据，无需运行专属 EXE 或 ZIP 内脚本" : L"Zstandard 多线程压缩，发送时请同时保留 ZIP 和 EXE");
     if (reader) txt(strong,green,w-186,22,155,34,L"SHA-256 校验",DT_RIGHT);
     if (!unpack) {
         tile(28,93,w-56,66,soft,RGB(185,206,249),18);

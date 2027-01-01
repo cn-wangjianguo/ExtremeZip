@@ -42,11 +42,11 @@ if(BUILD_TESTING)
     add_test(NAME precheck18 COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
              "${CMAKE_CURRENT_SOURCE_DIR}/tests/precheck18.py"
              "$<TARGET_FILE:ExtremeZip>" "$<TARGET_FILE:Reader>")
-    foreach(test integration adversarial compression gui_smoke negative15 settings16 gui16 smart17)
+    foreach(test integration adversarial compression gui_smoke negative15 settings16 gui16 smart17 download_zone)
       add_test(NAME ${test} COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
                "${CMAKE_CURRENT_SOURCE_DIR}/tests/${test}.py" "$<TARGET_FILE:ExtremeZip>")
     endforeach()
-    set_tests_properties(integration adversarial compression negative15 settings16 smart17
+    set_tests_properties(integration adversarial compression negative15 settings16 smart17 download_zone
                          PROPERTIES LABELS "cli" TIMEOUT 600)
     set_tests_properties(native_checks precheck18 gui_smoke gui16
                          PROPERTIES LABELS "desktop" TIMEOUT 300)

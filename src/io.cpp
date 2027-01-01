@@ -4,6 +4,7 @@
 #include <cwctype>
 #include <iomanip>
 #include <sstream>
+#include <string_view>
 
 namespace ez {
 std::string utf8(const std::wstring& s) {
@@ -40,6 +41,9 @@ std::wstring sizeText(U64 n) {
     std::wstring detail = msg;
     if (code == ERROR_DISK_FULL || code == ERROR_HANDLE_DISK_FULL) detail = L"磁盘空间不足，请更换目录或释放空间。";
     if (code == ERROR_ALREADY_EXISTS || code == ERROR_FILE_EXISTS) detail = L"目标已存在，未覆盖。";
+    if (code == ERROR_ACCESS_DISABLED_BY_POLICY) detail = L"系统策略已阻止操作。请停止使用该文件并联系管理员。";
+    if (code == ERROR_VIRUS_INFECTED || code == ERROR_VIRUS_DELETED)
+        detail = L"安全软件已拦截或移除文件。请停止操作并查看保护记录。";
     throw WindowsError(code,op + L"\n" + detail + L" (Windows " + std::to_wstring(code) + L")");
 }
 Path display(const Path& p) {
@@ -149,6 +153,63 @@ Handle pin(const Path& dir) {
     rejectLink(h.value, true);
     return h;
 }
+constexpr auto zoneSuffix = L":Zone.Identifier";
+[[noreturn]] void invalidZone() {
+    fail(L"原件的网络来源标记异常，已停止还原。请重新获取可信原件。");
+}
+unsigned parseZone(std::string text) {
+    // Read only the zone, never copy or log URLs or unrelated fields.
+    if (text.compare(0,3,"\xEF\xBB\xBF")==0) text.erase(0,3);
+    if (text.compare(0,2,"\xFF\xFE")==0) {
+        if (text.size()%2) invalidZone();
+        size_t n = 0;
+        for (size_t i=2;i<text.size();i+=2)
+            text[n++] = text[i+1] ? '?' : text[i];
+        text.resize(n);
+    }
+    if (text.find('\0')!=text.npos) invalidZone();
+    for (char& c : text) if (c>='A' && c<='Z') c=char(c+'a'-'A');
+    const auto trim=[](std::string_view s) {
+        const auto i=s.find_first_not_of(" \t");
+        return i==s.npos ? std::string_view{} : s.substr(i,s.find_last_not_of(" \t")-i+1);
+    };
+    bool section=false, found=false;
+    unsigned zone=0;
+    std::string_view lines(text);
+    while (!lines.empty()) {
+        const auto eol=lines.find_first_of("\r\n");
+        const auto line=trim(lines.substr(0,eol));
+        lines.remove_prefix(eol==lines.npos ? lines.size() : eol+1);
+        if (line.empty()) continue;
+        if (line.front()=='[') section=(line=="[zonetransfer]");
+        const auto eq=line.find('=');
+        if (!section || eq==line.npos || trim(line.substr(0,eq))!="zoneid") continue;
+        const auto value=trim(line.substr(eq+1));
+        if (value.size()!=1 || value[0]<'0' || value[0]>'4') invalidZone();
+        zone=std::max(zone,unsigned(value[0]-'0'));
+        found=true;
+    }
+    if (!found) invalidZone();
+    return zone>=3 ? zone : 0;
+}
+void markDownload(const Path& path,unsigned zone) {
+    if (zone!=3 && zone!=4) invalidZone();
+    const auto text="[ZoneTransfer]\r\nZoneId="+std::to_string(zone)+"\r\n";
+    const Path stream(path.native()+zoneSuffix);
+    try {
+        File mark(stream,true);
+        mark.write(text.data(),DWORD(text.size()));
+        mark.flush();
+        mark.close();
+        File saved(stream);
+        std::string actual(text.size(),'\0');
+        if (saved.size()!=text.size()) fail(L"目标文件的网络来源标记长度异常，已停止还原。");
+        saved.read(actual.data(),DWORD(actual.size()));
+        if (actual!=text) fail(L"目标文件的网络来源标记回读不一致，已停止还原。");
+    } catch (const WindowsError& e) {
+        winError(L"无法保留网络来源标记，已停止还原。请选择支持文件流的 NTFS 目录。",e.code);
+    }
+}
 }
 File::File(const Path& path, bool create)
     : h(CreateFileW(path.c_str(), create ? GENERIC_WRITE : GENERIC_READ, FILE_SHARE_READ, nullptr,
@@ -156,6 +217,26 @@ File::File(const Path& path, bool create)
     if (h.value == INVALID_HANDLE_VALUE)
         winError((create ? L"无法创建 " : L"无法读取 ") + display(path).native());
     if (!create) rejectLink(h.value, false);
+}
+unsigned File::downloadZone(const Path& path) const {
+    if (display(path).relative_path().native().find(L':')!=std::wstring::npos)
+        fail(L"请选择原始配对文件，不能使用数据流路径。");
+    try {
+        File mark(Path(path.native()+zoneSuffix));
+        const auto n=mark.size();
+        if (!n || n>65536) invalidZone();
+        std::string text(size_t(n),'\0');
+        mark.read(text.data(),DWORD(text.size()));
+        return parseZone(std::move(text));
+    } catch (const WindowsError& e) {
+        if (e.code==ERROR_FILE_NOT_FOUND) return 0;
+        // FAT/exFAT can reject the stream syntax even for ordinary local files.
+        DWORD flags=0;
+        if ((e.code==ERROR_INVALID_NAME || e.code==ERROR_NOT_SUPPORTED || e.code==ERROR_INVALID_FUNCTION) &&
+            GetVolumeInformationByHandleW(h.value,nullptr,0,nullptr,nullptr,&flags,nullptr,0) &&
+            !(flags & FILE_NAMED_STREAMS)) return 0;
+        winError(L"无法读取原件的网络来源标记，已停止还原。",e.code);
+    }
 }
 U64 File::size() const {
     LARGE_INTEGER n{};
@@ -214,10 +295,12 @@ void Stage::mkdir(const Path& rel) {
     created.push_back(p);
     pins.push_back(pin(p));
 }
-File Stage::makeFile(const Path& rel) {
+File Stage::makeFile(const Path& rel, unsigned zone) {
     auto p = at(rel);
     File f(p,true);
     created.push_back(p);
+    // The empty base file is pinned against replacement and tracked for rollback.
+    if (zone) markDownload(p,zone);
     return f;
 }
 Stage::~Stage() {

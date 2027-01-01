@@ -400,10 +400,10 @@ void Window::finish() {
         current.done = current.total;
         if (unpack) note = L"所有文件均已回读，SHA-256 校验通过。";
         else if (result->launcher)
-            note = L"用文件资源管理器打开 ZIP，双击 Restore-…cmd 启动还原。";
+            note = L"仅限可信来源。在资源管理器打开 ZIP，双击 Restore-…cmd。";
         else if (result->package >= portableThreshold)
             note = L"请保留两份文件，按 ZIP 中的 README.txt 提取还原工具。";
-        else note = L"将 ZIP 和 EXE 放在同一目录，双击专属 EXE 即可还原。";
+        else note = L"将 ZIP 和 EXE 放在同一目录，确认来源可信后打开专属 EXE。";
     }
     refresh();
     record(!error.empty() ? error : cancelled ? L"用户取消" : unpack ? L"还原并校验成功" : L"生成配对文件成功");

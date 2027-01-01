@@ -68,10 +68,10 @@ int launch(HINSTANCE instance,int show,int argc,wchar_t** argv) {
     else fail(L"参数错误，请参阅 README。");
     logEvent(op + L" 完成，文件数 " + std::to_wstring(result.files));
     if (op.rfind(L"--pack",0)==0) {
-        std::string warn = result.launcher ? "两份原件放在一起，用文件资源管理器打开 ZIP，双击 Restore-*.cmd。\r\n" :
+        std::string warn = result.launcher ? "两份原件放在一起，确认来源可信后用文件资源管理器打开 ZIP，双击 Restore-*.cmd。\r\n" :
             job.compact || result.package >= portableThreshold ?
             "紧凑模式。请保留两个文件，按小 ZIP 内的 README.txt 提取还原工具。\r\n" :
-            "请保留两个文件，可直接打开专属 EXE 还原。\r\n";
+            "请保留两个文件，确认来源可信后可打开专属 EXE 还原。\r\n";
         DWORD wrote{};
         WriteFile(GetStdHandle(STD_ERROR_HANDLE),warn.data(),DWORD(warn.size()),&wrote,nullptr);
     }
