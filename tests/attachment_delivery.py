@@ -11,7 +11,7 @@ import zipfile
 import hashlib
 
 from attachment_desktop import observe, wait_for, zone, shell
-from integration import pack, folder, sha256, check
+from integration import pack, folder, sha256, check, run
 
 
 def generate():
@@ -80,6 +80,23 @@ def receive(mode):
     check(wait_for(lambda: all((dest / n).is_file() and sha256(dest / n) == digest
                                for n, digest in hashes.items()), 30), "Extracted hashes differ")
     print("Explorer extracted all four members. SHA-256 verified.")
+    if mode == "data":
+        control = Path(os.environ["RUNNER_TEMP"]) / "control/ExtremeZip.exe"
+        check(sha256(control) == os.environ["CONTROL_HASH"].lower() and zone(control) == "absent",
+              "Expected the trusted build from this run")
+        for case in ("companion", "script"):
+            inbox = dest / case
+            ticket, = inbox.glob("*.zip")
+            exe, = inbox.glob("*.exe")
+            check(zone(exe) == 3 and zone(ticket) == 3, "Missing actual Internet mark")
+            output = folder(dest, "output-" + case)
+            run(control, "--recover", exe, ticket, output)
+            saved = output / "试验数据.txt"
+            check(sha256(saved) == hashlib.sha256(b"tabular sample\r\n" * 22000).hexdigest(),
+                  "Unexpected output SHA-256")
+            check(zone(saved) == 3 and zone(exe) == 3 and zone(ticket) == 3, "Lost zone")
+            print("PASS data-only restore", case, "SHA-256 matched, all zones = 3")
+        return
     for name in hashes:
         if name.startswith(mode + "/"):
             mark = Path(str(dest / name) + ":Zone.Identifier").read_bytes()
@@ -107,7 +124,7 @@ if __name__ == "__main__":
         generate()
     elif mode == "browser":
         browser()
-    elif mode in ("companion", "script"):
+    elif mode in ("companion", "script", "data"):
         receive(mode)
     else:
         raise ValueError("Unknown mode")

@@ -331,6 +331,8 @@ def observe(route, delivered=None):
         saved = dest / src.name
         gui.wait(lambda: gui.idle() and saved.exists(), "No output")
         check(sha256(saved) == expected and sha256(src) == expected, "Digest mismatch")
+        if delivered is not None:
+            check(zone(saved) == 3, "Expected Internet mark on the restored file")
         report(f"Verified UI and restore SHA-256. Output zone = {zone(saved)}", passed=True)
         g.post(gui.own(gui.hwnd), g.WM_CLOSE, 0, 0)
     finally:

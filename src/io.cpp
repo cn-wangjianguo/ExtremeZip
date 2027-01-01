@@ -167,6 +167,9 @@ unsigned parseZone(std::string text) {
             text[n++] = text[i+1] ? '?' : text[i];
         text.resize(n);
     }
+    // Explorer on Windows 11 can include the final string terminator in
+    // Zone.Identifier. Accept exactly one, never embedded or repeated NULs.
+    if (!text.empty() && text.back()=='\0') text.pop_back();
     if (text.find('\0')!=text.npos) invalidZone();
     for (char& c : text) if (c>='A' && c<='Z') c=char(c+'a'-'A');
     const auto trim=[](std::string_view s) {
