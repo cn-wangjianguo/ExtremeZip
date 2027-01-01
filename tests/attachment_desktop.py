@@ -164,13 +164,21 @@ def open_script(ticket, name):
     return shell("""
         $s=New-Object -ComObject Shell.Application
         $inbox=Split-Path -LiteralPath $env:EZ_TICKET
+        $starting=$s.Windows().Count
+        Write-Host 'Shell windows before opening directory:' $starting
         $s.Open($inbox)
         for ($i=0;$i -lt 65;$i++){
             Start-Sleep -Milliseconds 250
-            $w=$s.Windows()|Where-Object {$_.Document.Folder.Self.Path -eq $inbox}|Select-Object -First 1
+            $w=$s.Windows()|Where-Object {
+                $_.Document.Folder.Self.Path -eq $inbox -or
+                $_.Document.Folder.ParseName((Split-Path -Leaf $env:EZ_TICKET)).Path -eq $env:EZ_TICKET
+            }|Select-Object -First 1
             if($w){break}
         }
-        if(!$w){throw 'No Explorer window for the test directory'}
+        if(!$w){
+            Write-Host 'Shell windows after opening directory:' $s.Windows().Count
+            throw 'No Explorer window for the test directory'
+        }
         Write-Host 'Explorer opened the test directory'
         $w.Navigate2($env:EZ_TICKET)
         for ($i=0;$i -lt 65;$i++){
@@ -181,14 +189,18 @@ def open_script(ticket, name):
         Write-Host 'Explorer entered ZIP'
         $folder=$w.Document.Folder
         $entry=$folder.ParseName($env:EZ_NAME)
-        if(!$entry -or $folder.Items().Count -ne 1 -or $entry.IsFolder){throw 'Wrong member'}
+        if(!$entry -or $folder.Items().Count -ne 1 -or $entry.IsFolder -or
+            $entry.Path -ne ($env:EZ_TICKET+'\'+$env:EZ_NAME)){throw 'Wrong member'}
         Write-Host 'Invoking default ZIP member verb'
         $entry.InvokeVerb()
         """, EZ_TICKET=ticket, EZ_NAME=name)
 
 
 def observe(route):
-    root = Path(tempfile.mkdtemp(prefix="ez-attachment-"))
+    # Explorer expands the 8.3 user profile component used in hosted TEMP.
+    short = Path(tempfile.mkdtemp(prefix="ez-attachment-"))
+    root = short.resolve(strict=True)
+    print("Normalized test directory:", root != short, flush=True)
     src = root / "试验数据.txt"
     src.write_bytes(b"tabular sample\r\n" * 22000)
     expected = sha256(src)
@@ -212,10 +224,24 @@ def observe(route):
         print(f"Generated fixture, EXE zone = {zone(exe)}, ZIP zone = {zone(ticket)}", flush=True)
     if script:
         member, digest = launcher.inspect(ticket, exe)
+        with zipfile.ZipFile(ticket) as z:
+            script_hash = hashlib.sha256(z.read(member)).hexdigest()
         existing = launcher.existing_readers()
         helper = open_script(ticket, member)
+        observed = set()
+        next_scan = 0.0
 
         def lookup():
+            nonlocal next_scan
+            if time.monotonic() >= next_scan and not observed:
+                next_scan = time.monotonic() + 1
+                for path in root.parent.glob("*/" + member):
+                    try:
+                        if path.is_file() and sha256(path) == script_hash:
+                            observed.add(zone(path))
+                            print("Explorer materialized matching CMD, zone =", zone(path), flush=True)
+                    except OSError:
+                        pass
             handle, tool = launcher.locate(digest, existing, (exe, ticket))
             return (handle, tool) if handle else None
 

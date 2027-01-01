@@ -142,8 +142,8 @@ def existing_readers():
 
 def same_pair(window,exe,ticket):
     return (all(g.item(window.hwnd,i) for i in (g.DATA_FILE,g.ZIP,g.START,g.CANCEL))
-            and Path(window.text(window.control(g.DATA_FILE)))==exe
-            and Path(window.text(window.control(g.ZIP)))==ticket)
+            and Path(window.text(window.control(g.DATA_FILE))).samefile(exe)
+            and Path(window.text(window.control(g.ZIP))).samefile(ticket))
 
 
 def locate(reader_hash,ignored=(),pair=None):
@@ -163,7 +163,7 @@ def locate(reader_hash,ignored=(),pair=None):
         try:
             if image_name(h,0,buf,c.byref(n)):
                 file=Path(buf.value)
-                if (file.parent==Path(tempfile.gettempdir()) and
+                if (file.parent.samefile(Path(tempfile.gettempdir())) and
                         re.fullmatch(r"ExtremeZip-[a-fA-F0-9-]{36}\.exe",file.name) and
                         file.is_file() and sha256(file)==reader_hash):
                     # The same build can be open for a different archive.
