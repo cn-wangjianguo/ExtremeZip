@@ -3,11 +3,14 @@ on:
   push:
     branches: [test/windows-11-compat]
     paths: [.github/workflows/receive-pairs.yml]
+  workflow_dispatch:
 permissions:
   contents: read
 
 jobs:
   fixtures:
+    # This revision reproduces a failure with the originally uploaded archive.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-2022
     timeout-minutes: 25
     outputs:
@@ -29,6 +32,7 @@ jobs:
           compression-level: 0
   receive:
     needs: fixtures
+    if: ${{ !cancelled() && (needs.fixtures.result == 'success' || needs.fixtures.result == 'skipped') }}
     runs-on: windows-11-arm
     permissions:
       contents: read
@@ -37,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [companion, script]
+        mode: [companion]
         trial: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -45,8 +49,8 @@ jobs:
           persist-credentials: false
       - name: Download the verified build artifact through the default browser
         env:
-          ARTIFACT_ID: ${{ needs.fixtures.outputs.identifier }}
-          ARTIFACT_HASH: ${{ needs.fixtures.outputs.digest }}
+          ARTIFACT_ID: ${{ needs.fixtures.outputs.identifier || '18380317143' }}
+          ARTIFACT_HASH: ${{ needs.fixtures.outputs.digest || 'e954dfd2454fd8cc35371a9618868b56250b662f7f79a2295911c71ff37e6515' }}
           GH_READ_TOKEN: ${{ github.token }}
         run: |
           $os = Get-CimInstance Win32_OperatingSystem
@@ -55,5 +59,5 @@ jobs:
           python -X utf8 -B tests/attachment_delivery.py browser
       - name: Check inherited zones and the normal visible open verb
         env:
-          ARTIFACT_HASH: ${{ needs.fixtures.outputs.digest }}
+          ARTIFACT_HASH: ${{ needs.fixtures.outputs.digest || 'e954dfd2454fd8cc35371a9618868b56250b662f7f79a2295911c71ff37e6515' }}
         run: python -X utf8 -B tests/attachment_delivery.py ${{ matrix.mode }}

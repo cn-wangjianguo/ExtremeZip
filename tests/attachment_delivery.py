@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import time
+import re
 from urllib.parse import urlsplit
 import zipfile
 import hashlib
@@ -79,7 +80,22 @@ def receive(mode):
     check(wait_for(lambda: all((dest / n).is_file() and sha256(dest / n) == digest
                                for n, digest in hashes.items()), 30), "Extracted hashes differ")
     print("Explorer extracted all four members. SHA-256 verified.")
-    observe(mode, dest / mode)
+    for name in hashes:
+        if name.startswith(mode + "/"):
+            mark = Path(str(dest / name) + ":Zone.Identifier").read_bytes()
+            print(name, "zone bytes", len(mark), "NUL count", mark.count(b"\0"),
+                  "trailing NULs", len(mark) - len(mark.rstrip(b"\0")), flush=True)
+    try:
+        observe(mode, dest / mode)
+    finally:
+        log = Path(os.environ["LOCALAPPDATA"]) / "ExtremeZip/events.log"
+        if log.exists():
+            # Include only the known application messages and OS codes. URLs
+            # from the attachment source are never logged.
+            for line in log.read_text(encoding="utf8").splitlines()[-6:]:
+                text = re.sub(r"\[[0-9: -]+\]", "", line)
+                text = re.sub(r"[a-zA-Z]:[\\/].*|https?://.*", "", text)
+                print("App diagnostic", text[:100])
 
 
 if __name__ == "__main__":

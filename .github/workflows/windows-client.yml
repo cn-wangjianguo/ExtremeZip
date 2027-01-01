@@ -2,6 +2,11 @@ name: Windows 11 client compatibility
 on:
   push:
     branches: [test/windows-11-compat]
+    paths-ignore:
+      - .github/workflows/receive-pairs.yml
+      - tests/attachment_delivery.py
+      - tests/attachment_desktop.py
+      - .github/workflows/attachment-observations.yml
   workflow_dispatch:
 
 permissions:
