@@ -1,22 +1,27 @@
-# ExtremeZip v1.9.0 Beta · 极限无损压缩
+# ExtremeZip v1.9.1 Beta · 极限无损压缩
 
-**标签 / Tag** `v1.9.0-beta` · Windows x64 · MIT · 简体中文界面
+**候选版本 / Proposed tag** `v1.9.1-beta` · Windows x64 · MIT · 简体中文界面
 
-## 第一次使用
+## 本版变化
 
-下载 `ExtremeZip-v1.9.0-beta-windows-x64.zip`，核对 `SHA256SUMS.txt`，解压后运行 `ExtremeZip.exe`。开发者可下载 `ExtremeZip-v1.9.0-beta-source.zip`。首次试用请用测试文件，并保留备份。
+- 新增 **无脚本** 选项（`--pack-no-script`）。所有大小都保留智能或手动 Zstandard 策略，ZIP 中只放配对数据。若专属 EXE 达到 4 GiB，收件人需要已有的可信主程序。
+- **兼容还原** 支持把两份原件一起拖到可信的 `ExtremeZip.exe` 图标，或右键 ZIP 用“打开方式”选择它。程序只读取配对数据，确认还原目录并点击“开始还原”后才写出文件。
+- 若任一原件带互联网或受限区域标记，新版还原工具会把较严格的 `ZoneId` 保留到还原文件。请选用 NTFS 目录。无法保留标记时还原停止。
 
-- 拖入文件或目录，智能选择 Zstandard 压缩策略，或手选等级和线程。
-- 每组只生成两份原件。ZIP 最多 1,000 字节，主要数据在专属 EXE 中。请一起发送两份文件，真实总大小看两者之和。
-- 通常双击专属 EXE。预计达到 4 GiB 时，按打包提示在 Windows 文件资源管理器中打开 ZIP，双击其中唯一的 CMD 脚本。收件人无需安装主程序。
-- 选择空目录，手动确认还原。程序验证配对、整包及还原内容，拒绝覆盖同名目标。
+候选包 `ExtremeZip-v1.9.1-beta-windows-x64.zip` 请与同批 `SHA256SUMS.txt` 核对后解开。源码包为 `ExtremeZip-v1.9.1-beta-source.zip`。每次打包仍只生成两份文件，实际总大小为 ZIP（最多 1,000 字节）与专属 EXE 之和。
 
-**使用限制**　应用和配对程序均未签名。请只运行可信来源的 EXE 或脚本，尊重系统及单位安全策略。哈希无法鉴别发送者。两份文件一起传递不提供密码保护。Windows 10 x64 已本地实测，Windows 11 和带下载标记文件仍需验证。系统负载和安全策略可能导致启动延迟或被阻止。
+默认按试压后预计的专属 EXE 大小选择入口。小于 4 GiB 时双击专属 EXE。达到 4 GiB 时，在来源可信且系统允许的前提下，用 Windows 文件资源管理器打开 ZIP，保持窗口打开并双击其中唯一的 `Restore-xxxxxxxx.cmd`。保留命令窗口直到还原工具退出。
 
-## First release
+**已知限制**　旧版在 Windows 11 ARM64 的 x64 仿真环境中曾遇到下载脚本触发安全警告、无标记对照出现“访问被拒绝”。原生 Windows 11 x64 需要单独验证。程序未签名，哈希无法验证发送者身份。遇到警告或拦截请停止，勿关闭防护。若策略允许读取数据，可用自己的可信主程序进行兼容还原。请保留备份，两份文件不提供密码保护。
 
-Download `ExtremeZip-v1.9.0-beta-windows-x64.zip`, compare its SHA-256 with `SHA256SUMS.txt`, extract it and run `ExtremeZip.exe`. The UI is in Simplified Chinese. Developers can use `ExtremeZip-v1.9.0-beta-source.zip`.
+## What's new
 
-Drop files or folders and choose smart or manual Zstandard settings. Each pack produces a ZIP of at most 1,000 bytes and a companion EXE containing the bulk of the data. Send both files and count both sizes. Open the companion EXE for ordinary pairs. For packages at or above the 4 GiB threshold, follow the app's prompt to open the ZIP in Windows File Explorer and double-click its single CMD member. Select an empty destination and confirm the restore. The tool verifies the pair and reads back the restored files.
+- **无脚本** (`--pack-no-script`) keeps the smart or manual Zstandard settings and writes a data-only ZIP at any size. For a companion EXE of 4 GiB or more, the recipient needs a trusted copy of the main app.
+- **兼容还原** (Compatibility restore) accepts both files dropped on a trusted `ExtremeZip.exe` icon, or a ZIP sent to it via **Open with**. It reads the pair as data. Choose an empty folder and click **开始还原** to proceed.
+- If either input carries an Internet or Restricted Sites mark, the new reader preserves the stricter `ZoneId` on restored files. Choose NTFS. Restore stops if the mark cannot be written.
 
-**Limitations**　The executables are unsigned. Only run trusted executables and scripts. Respect system warnings. Hash verification does not authenticate senders. Keep backups. Local tests covered Windows 10 x64. Windows 11 and files marked as downloaded need further testing. Startup depends on system load and policy.
+Check `ExtremeZip-v1.9.1-beta-windows-x64.zip` against the matching `SHA256SUMS.txt` before extracting. The source archive is `ExtremeZip-v1.9.1-beta-source.zip`. Each pack still produces just two files. Count the ZIP (at most 1,000 bytes) and the companion EXE together.
+
+By default, the estimated companion size after trial compression determines the entry point. Below 4 GiB, open the trusted companion EXE. At or above 4 GiB, if trusted and permitted, open the ZIP in Windows File Explorer, keep it open and double-click its sole `Restore-xxxxxxxx.cmd`. Leave the console open until the reader exits.
+
+**Known limits**　An earlier build under x64 emulation on Windows 11 ARM64 triggered a security warning for the downloaded script. An unmarked control reported “Access is denied”. Native Windows 11 x64 needs separate validation. The binaries are unsigned. Hashes cannot authenticate senders. Stop at warnings or blocks and leave protections enabled. If policy permits reading the data, use your own trusted app for compatibility restore. Keep backups. The pair offers no password protection.

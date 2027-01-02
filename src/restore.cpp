@@ -75,6 +75,10 @@ Result restore(const Path& exePath, const Path& zipPath, const Path& output, Job
     // Keep this same read handle for the full hash and restoration. Precheck
     // only makes the GUI ready; it never authorizes a later pair by itself.
     auto in=readPair(job,[&]{return File(exe);});
+    const auto ticket=readPair(job,[&]{return File(zip);});
+    const auto zone=readPair(job,[&]{
+        return std::max(in.downloadZone(exe),ticket.downloadZone(zip));
+    });
     auto f = readFooter(in);
     U64 size = in.size(), zipSize = 0;
     Index idx = readPair(job,[&]{
@@ -119,7 +123,7 @@ Result restore(const Path& exePath, const Path& zipPath, const Path& output, Job
     for (const auto& e : idx.entries) {
         job.check();
         if (e.dir) { stage.mkdir(e.path); continue; }
-        File out = stage.makeFile(e.path);
+        File out = stage.makeFile(e.path,zone);
         Id iv = e.iv;
         auto left = e.stored();
         U64 content = 0;

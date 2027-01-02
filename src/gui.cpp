@@ -139,6 +139,7 @@ void Window::init() {
         choice(Threads,L"自动",0,true);
         for (int n : {1,2,4,8,16})
             choice(Threads,(std::to_wstring(n)+L" 线程").c_str(),n);
+        make(NoScript,WC_BUTTONW,L"无脚本",BS_AUTOCHECKBOX);
     }
     edit(DataFile,L"选择接收到的专属解压器.exe，只读取文件内容",fixedPackage() ? ES_READONLY : 0);
     button(PickExe,L"选择 EXE");
@@ -164,6 +165,11 @@ void Window::init() {
             note=L"正在核对原件，请稍候。不会自动还原。";
             busy=true; // Only enable Start after precheck.
         } else PostMessageW(hwnd,AutoPair,0,0);
+    } else if (!initialExe.empty() || !initialZip.empty()) {
+        // File arguments only populate the main application's recovery view.
+        // Neither a reader precheck nor restoration is started here.
+        unpack = true;
+        PostMessageW(hwnd,AutoPair,0,0);
     }
     layout();
     refresh();
@@ -201,6 +207,7 @@ void Window::refresh() {
     if (!reader) {
         EnableWindow(item(Level),!busy && !unpack);
         EnableWindow(item(Threads),!busy && !unpack);
+        EnableWindow(item(NoScript),!busy && !unpack);
     }
     InvalidateRect(hwnd,nullptr,FALSE);
 }
@@ -263,9 +270,49 @@ void Window::autoPair() {
     if (!z.empty()) { set(Ticket,display(z).native()); note = L"已找到配对 ZIP，开始后将校验全部数据。"; }
     else note = L"未找到匹配的 ZIP，请手动选择。";
 }
+void Window::selectPair(Path exe,Path zip) {
+    reset();
+    // An explicit second selection can complete a manual pair across folders.
+    // Replacing either member of a complete pair invalidates the other path.
+    if (exe.empty() && get(Ticket).empty()) exe = get(DataFile);
+    if (zip.empty() && get(DataFile).empty()) zip = get(Ticket);
+    set(DataFile,display(exe).native());
+    set(Ticket,display(zip).native());
+    if (exe.empty()) {
+        exe = findPackageForZip(zip);
+        if (exe.empty()) {
+            note = L"未找到唯一匹配的 EXE，请手动选择同组专属 EXE。";
+            return;
+        }
+        set(DataFile,display(exe).native());
+    } else if (zip.empty()) {
+        zip = findZip(exe);
+        if (zip.empty()) {
+            note = L"未找到匹配的 ZIP，请手动选择同组原件。";
+            return;
+        }
+        set(Ticket,display(zip).native());
+    }
+    note = L"请确认两份原件，选择空目录后点击「开始还原」。";
+}
 void Window::drop(const std::vector<Path>& paths) {
     if (busy) return;
     if (!unpack) { add(paths); return; }
+    if (!reader) {
+        Path exe,zip;
+        for (const auto& file : paths) {
+            const auto ext = file.extension();
+            if (exe.empty() && !_wcsicmp(ext.c_str(),L".exe")) exe=file;
+            else if (zip.empty() && !_wcsicmp(ext.c_str(),L".zip")) zip=file;
+            else {
+                reset();
+                note = L"请拖入一份配对 ZIP、一份专属 EXE 或同组的两份原件。";
+                return;
+            }
+        }
+        if (!exe.empty() || !zip.empty()) selectPair(exe,zip);
+        return;
+    }
     for (auto& p : paths) {
         if (!fixedPackage() && _wcsicmp(p.extension().c_str(),L".exe")==0) {
             set(DataFile,p.native());
@@ -287,6 +334,11 @@ void Window::command(int id) {
     else if (id==PickDir || id==PickZip || id==PickExe) {
         auto files = choose(hwnd,id==PickDir ? Mode::Directory : id==PickZip ? Mode::Zip : Mode::Exe);
         if (!files.empty()) {
+            if (!reader && id!=PickDir) {
+                if (id==PickZip) selectPair({},files.front());
+                else selectPair(files.front(),{});
+                return;
+            }
             reset();
             set(id==PickDir ? Folder : id==PickExe ? DataFile : Ticket,files.front().native());
             if (id==PickExe) autoPair();
@@ -307,6 +359,7 @@ void Window::run() {
     if (!unpack) {
         job.level = choiceValue(Level);
         job.threads = choiceValue(Threads);
+        job.noScript = noScript();
         if (job.level==CB_ERR || job.threads==CB_ERR) fail(L"请选择压缩等级和线程数。");
     }
     reset();
@@ -399,11 +452,13 @@ void Window::finish() {
     else if (result) {
         current.done = current.total;
         if (unpack) note = L"所有文件均已回读，SHA-256 校验通过。";
+        else if (result->noScript)
+            note = L"无脚本配对。请用可信主程序的「兼容还原」读取两份原件。";
         else if (result->launcher)
-            note = L"用文件资源管理器打开 ZIP，双击 Restore-…cmd 启动还原。";
+            note = L"仅运行可信脚本。若受阻，请用可信主程序的「兼容还原」。";
         else if (result->package >= portableThreshold)
             note = L"请保留两份文件，按 ZIP 中的 README.txt 提取还原工具。";
-        else note = L"将 ZIP 和 EXE 放在同一目录，双击专属 EXE 即可还原。";
+        else note = L"将 ZIP 和 EXE 放在同一目录，确认来源可信后打开专属 EXE。";
     }
     refresh();
     record(!error.empty() ? error : cancelled ? L"用户取消" : unpack ? L"还原并校验成功" : L"生成配对文件成功");
@@ -435,6 +490,11 @@ LRESULT Window::message(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_CTLCOLOREDIT:
     case WM_CTLCOLORSTATIC:
         SetTextColor(reinterpret_cast<HDC>(wp),ink);
+        if (!reader && reinterpret_cast<HWND>(lp)==item(NoScript)) {
+            SetBkColor(reinterpret_cast<HDC>(wp),fog);
+            SetDCBrushColor(reinterpret_cast<HDC>(wp),fog);
+            return LRESULT(GetStockObject(DC_BRUSH));
+        }
         SetBkColor(reinterpret_cast<HDC>(wp),paper);
         return LRESULT(GetStockObject(WHITE_BRUSH));
     case WM_GETMINMAXINFO: {
@@ -458,6 +518,7 @@ LRESULT Window::message(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_COMMAND:
         if (HIWORD(wp)==BN_CLICKED && LOWORD(wp)>=Start && LOWORD(wp)<=PickZip) command(LOWORD(wp));
+        if (HIWORD(wp)==BN_CLICKED && LOWORD(wp)==NoScript && !busy && !unpack) reset();
         if (HIWORD(wp)==CBN_SELCHANGE && (LOWORD(wp)==Level || LOWORD(wp)==Threads) &&
             !busy && !unpack) reset();
         if (HIWORD(wp)==EN_CHANGE && !busy && result) reset();
@@ -507,7 +568,13 @@ LRESULT Window::message(UINT msg, WPARAM wp, LPARAM lp) {
         }
         return FALSE;
     }
-    case AutoPair: if (!busy) autoPair(); return 0;
+    case AutoPair:
+        if (!busy) {
+            if (reader) autoPair();
+            else if (unpack && get(Ticket).empty() && get(DataFile).empty())
+                selectPair(initialExe,initialZip);
+        }
+        return 0;
     case Finished: finish(); return 0;
     case WM_CLOSE:
         if (busy) { closing = true; job.stop = true; refresh(); }
@@ -539,7 +606,7 @@ int gui(HINSTANCE inst,int show,bool reader,const Path& package,const Path& tick
     state.reader = reader;
     state.initialExe=package;
     state.initialZip=ticket;
-    // Only main's validated --open branch supplies the two initial paths.
+    // Only a reader launched with both paths uses the pinned precheck.
     state.portable = reader && ((!package.empty() && !ticket.empty()) || isBareReader());
     state.instance = inst;
     state.dpi = int(GetDpiForSystem());
@@ -560,7 +627,7 @@ int gui(HINSTANCE inst,int show,bool reader,const Path& package,const Path& tick
     int h = std::min(avail,state.px(state.portable ? 605 : reader ? 558 : 754));
     auto window = CreateWindowExW(WS_EX_CONTROLPARENT,wc.lpszClassName,
         state.portable ? L"随包还原工具 · 极限无损压缩" :
-        reader ? L"专属解压器 · 极限无损压缩" : L"极限无损压缩 · ExtremeZip v1.9.0 Beta",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
+        reader ? L"专属解压器 · 极限无损压缩" : L"极限无损压缩 · ExtremeZip v1.9.1 Beta",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
         (area.left+area.right-w)/2,(area.top+area.bottom-h)/2,w,h,nullptr,nullptr,inst,&state);
     if (!window) winError(L"窗口创建失败");
     if (state.needsCheck) state.run();

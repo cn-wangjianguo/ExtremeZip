@@ -36,6 +36,7 @@ class File {
     Handle h;
 public:
     explicit File(const Path& path, bool create = false);
+    unsigned downloadZone(const Path& path) const;
     U64 size() const;
     void seek(U64 off);
     void read(void* data, DWORD n);
@@ -61,7 +62,7 @@ public:
     ~Stage();
     Path at(const Path& rel) const;
     void mkdir(const Path& rel);
-    File makeFile(const Path& rel);
+    File makeFile(const Path& rel, unsigned zone = 0);
     void commit(const std::vector<Path>& roots);
 };
 }

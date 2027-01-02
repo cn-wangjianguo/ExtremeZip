@@ -14,7 +14,7 @@
 
 namespace ez::ui {
 enum Control { List=101, Folder, Start, Cancel, Ticket, AddFiles, AddDir, Remove, Clear,
-               PickDir, Flip, DataFile, PickExe, PickZip, Level=115, Threads=116 };
+               PickDir, Flip, DataFile, PickExe, PickZip, Level=115, Threads=116, NoScript=117 };
 constexpr int packMinHeight = 664;
 enum { Finished=WM_APP+1, AutoPair=WM_APP+3 };
 using Clock = std::chrono::steady_clock;
@@ -60,6 +60,9 @@ struct Window {
     int logical(int pixel) const { return MulDiv(pixel,96,dpi); }
     HWND item(int id) const { return GetDlgItem(hwnd,id); }
     int choiceValue(int id) const;
+    bool noScript() const {
+        return !reader && SendMessageW(item(NoScript),BM_GETCHECK,0,0)==BST_CHECKED;
+    }
     COLORREF color() const { return unpack ? green : accent; }
     void set(int id,const Str& s) { SetWindowTextW(item(id),s.c_str()); }
     Str get(int id) const { return controlText(item(id)); }
@@ -75,6 +78,7 @@ struct Window {
     void add(const std::vector<Path>& paths);
     void drop(const std::vector<Path>& paths);
     void autoPair();
+    void selectPair(Path exe,Path zip);
     void remove(bool all);
     void command(int id);
     void run();

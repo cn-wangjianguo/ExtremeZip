@@ -1,0 +1,34 @@
+name: Windows 11 attachment observations
+on:
+  push:
+    branches: [test/windows-11-compat]
+    paths:
+      - .github/workflows/attachment-observations.yml
+      - tests/attachment_desktop.py
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    runs-on: windows-11-arm
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        route: [browser, companion, script, script-local]
+        trial: [1, 2]
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Observe the default desktop without answering prompts
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          Write-Host $os.Caption $os.Version ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)
+          if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000) { throw 'Expected a Windows 11 client' }
+          python -X utf8 -B tests/attachment_desktop.py ${{ matrix.route }}

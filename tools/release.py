@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "1.9.0-beta"
+VERSION = "1.9.1-beta"
 PREFIX = "ExtremeZip-v" + VERSION
 NOTICES = ["LICENSE", "THIRD_PARTY_NOTICES.md",
            "third_party/zlib/LICENSE", "third_party/zstd/LICENSE"]

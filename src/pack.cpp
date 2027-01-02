@@ -120,6 +120,7 @@ void measureBatch(std::vector<Trial>& batch,const Entry* first,Plan* plans,int t
 }
 Result pack(const std::vector<Path>& inputs, const Path& output, Job& job) {
     if (inputs.empty()) fail(L"请先添加文件或文件夹。");
+    if (job.noScript && (job.forceLauncher || job.compact)) fail(L"打包模式冲突。");
     Root root(output);
     Index idx;
     idx.id = randomBlock<Id>();
@@ -208,7 +209,10 @@ Result pack(const std::vector<Path>& inputs, const Path& output, Job& job) {
         idx.stored=rawStored;
         compressedFiles=0;
     }
-    const bool script=job.forceLauncher || (!job.compact && directSize()>=portableThreshold);
+    // A trusted copy of ExtremeZip can stream the direct format as data at
+    // any size. No helper, script or embedded executable is added to the ZIP.
+    const bool script=job.forceLauncher ||
+        (!job.noScript && !job.compact && directSize()>=portableThreshold);
     const bool compact = job.compact || script;
     const bool split = !compact && external();
     U64 exeSize = directSize();
@@ -295,7 +299,7 @@ Result pack(const std::vector<Path>& inputs, const Path& output, Job& job) {
         append(tail.data(),DWORD(tail.size()));
         meta = std::move(shortMeta);
     } else {
-        if (compressedFiles || split) f.magic[7]='3';
+        if (compressedFiles || split || job.noScript) f.magic[7]='3';
         f.indexHash = sha256(meta.data(),ULONG(meta.size()));
         if (split) {
             append(meta.data()+indexHeader,DWORD(meta.size()-indexHeader));
@@ -330,6 +334,7 @@ Result pack(const std::vector<Path>& inputs, const Path& output, Job& job) {
     if (job.explain)
         for (size_t i=0;i<idx.entries.size();++i)
             if (!idx.entries[i].dir) explainPlan(idx.entries[i],plans[i]);
-    return {root.path/exeName, root.path/zipName,idx.bytes,exeSize,ticket.size(),idx.files,compressedFiles,script,std::move(summary)};
+    return {root.path/exeName, root.path/zipName,idx.bytes,exeSize,ticket.size(),idx.files,
+            compressedFiles,script,std::move(summary),job.noScript};
 }
 }

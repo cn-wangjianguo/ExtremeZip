@@ -51,6 +51,7 @@ void Window::fonts() {
     for (int i=List; i<=PickZip; ++i)
         if (auto control=item(i)) SendMessageW(control,WM_SETFONT,WPARAM(regular),FALSE);
     if (!reader) {
+        SendMessageW(item(NoScript),WM_SETFONT,WPARAM(regular),FALSE);
         for (int id : {Level,Threads}) {
             SendMessageW(item(id),WM_SETFONT,WPARAM(regular),FALSE);
             SendMessageW(item(id),CB_SETITEMHEIGHT,WPARAM(-1),px(26));
@@ -82,8 +83,9 @@ void Window::layout() {
         put(List,29,215,w-58,h-563,!unpack);
         // The combo height includes the expanded list. Its closed height is
         // set separately in fonts(), including after a monitor DPI change.
-        put(Level,131,h-334,148,252,!unpack);
-        put(Threads,374,h-334,112,220,!unpack);
+        put(Level,114,h-334,144,252,!unpack);
+        put(Threads,330,h-334,106,220,!unpack);
+        put(NoScript,458,h-334,80,32,!unpack);
         int available = px(w-62) - GetSystemMetricsForDpi(SM_CXVSCROLL,dpi);
         ListView_SetColumnWidth(item(List),0,available*35/100);
         ListView_SetColumnWidth(item(List),1,available*65/100-px(108));
@@ -134,7 +136,7 @@ void Window::paint(HDC dc) {
     txt(heading,ink,84,10,w-250,34,portable ? L"随包还原工具" : reader ? L"专属解压器" : unpack ? L"兼容还原" : L"极限无损压缩");
     txt(captionFont,muted,85,43,w-252,23,portable ? L"读取原始 ZIP 和专属 EXE，无需启动大文件或安装主程序" :
         reader ? L"需要与本解压器配对的原始 ZIP 文件" :
-        unpack ? L"直接读取 EXE 中的数据，适用于无法启动的大文件" : L"Zstandard 多线程压缩，发送时请同时保留 ZIP 和 EXE");
+        unpack ? L"直接读取配对数据，无需运行专属 EXE 或 ZIP 内脚本" : L"Zstandard 多线程压缩，发送时请同时保留 ZIP 和 EXE");
     if (reader) txt(strong,green,w-186,22,155,34,L"SHA-256 校验",DT_RIGHT);
     if (!unpack) {
         tile(28,93,w-56,66,soft,RGB(185,206,249),18);
@@ -154,13 +156,13 @@ void Window::paint(HDC dc) {
         if (result && !result->strategy.empty())
             txt(strong,green,190,176,w-402,29,L"本次策略  ·  " + result->strategy,DT_RIGHT);
         tile(27,213,w-54,h-559,paper,border,9);
-        txt(strong,ink,29,h-336,100,36,L"压缩等级");
-        txt(strong,ink,305,h-336,66,36,L"线程数");
-        const auto hint = choiceValue(Level)!=0 ? L"高等级更耗时，也更占内存" :
-            choiceValue(Threads)!=0 ? L"按内容试压，手选线程数为上限" :
-            w>=790 ? L"按内容试压，自动选级和线程数，可手选线程" :
-                     L"按内容试压，线程可手选";
-        txt(captionFont,muted,500,h-336,w-529,36,hint,DT_RIGHT);
+        txt(strong,ink,29,h-336,82,36,L"压缩等级");
+        txt(strong,ink,276,h-336,52,36,L"线程数");
+        const auto hint = noScript() ? L"使用主程序还原" :
+            choiceValue(Level)!=0 ? (w>=760 ? L"高等级更耗时，也更占内存" : L"高等级更耗时") :
+            choiceValue(Threads)!=0 ? L"所选线程数为上限" :
+            w>=790 ? L"按内容试压，自动选级和线程数" : L"按内容自动选择";
+        txt(captionFont,muted,540,h-336,w-569,36,hint,DT_RIGHT);
     } else {
         tile(28,92,w-56,h-395,paper,border);
         txt(strong,ink,44,106,85,36,L"专属 EXE");
@@ -170,7 +172,8 @@ void Window::paint(HDC dc) {
         if (h>=540) {
             txt(captionFont,muted,44,211,w-86,24,portable ?
                 L"选择收到的两个原始文件。不要选择解出的 Restore.exe 或 pair.bin。" :
-                L"也可以拖入配对文件。遇到同名项目时会停止，还原后不会运行文件。");
+                reader ? L"也可以拖入配对文件。遇到同名项目时会停止，还原后不会运行文件。" :
+                L"可拖入 ZIP 自动查找同组专属 EXE。脚本受阻时，请在此读取原件。");
         }
         if (h>=628) {
             tile(44,250,w-88,57,RGB(235,248,245),RGB(210,236,232),12);
@@ -187,7 +190,9 @@ void Window::paint(HDC dc) {
     const bool fallback = result && !unpack && result->package >= portableThreshold;
     const auto statusColor = fallback ? amber : green;
     if (result && !unpack) {
-        if (result->launcher && result->compressedFiles)
+        if (result->noScript)
+            step += L"  ·  无脚本 ZIP  ·  兼容还原";
+        else if (result->launcher && result->compressedFiles)
             step += w>=790 ? L"  ·  Zstandard 压缩  ·  ZIP 脚本还原" : L"  ·  ZIP 脚本还原";
         else if (result->launcher) step += L"  ·  原样存储  ·  ZIP 脚本还原";
         else if (fallback) step += L"  ·  EXE 仍达 4 GiB，已自动切换到紧凑模式";
@@ -232,6 +237,7 @@ void Window::paint(HDC dc) {
     }
     tile(-2,h-63,w+5,67,paper,border,0);
     Str hint = note.empty() ? (unpack ? L"不会覆盖已有文件，也不会运行还原出的文件。" :
+        noScript() ? L"ZIP 不含脚本。请用可信主程序的「兼容还原」读取两份原件。" :
         L"表观压缩率 = ZIP 大小 ÷ 原始大小") : note;
     if (result && !unpack) {
         txt(captionFont,statusColor,29,h-55,w-323,20,hint);

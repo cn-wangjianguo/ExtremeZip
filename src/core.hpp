@@ -29,6 +29,7 @@ struct Job {
     std::function<void(std::wstring, U64, U64)> progress;
     bool compact = false;
     bool forceLauncher = false;
+    bool noScript = false; // Keep the direct data layout even above the PE launch limit.
     int level = 0; // zero selects per-file analysis
     int threads = 0;
     bool explain = false;
@@ -46,11 +47,13 @@ struct Result {
     size_t compressedFiles = 0;
     bool launcher = false;
     std::wstring strategy{};
+    bool noScript = false;
 };
 Result pack(const std::vector<Path>& inputs, const Path& output, Job& job);
 Result restore(const Path& exe, const Path& zip, const Path& output, Job& job);
 void precheck(const Path& package, const Path& ticket, Job& job);
 Path findZip(const Path& exe, const Job* job = nullptr);
+Path findPackageForZip(const Path& zip);
 Path findPackageBesideTool(const Path& tool);
 bool isBareReader();
 Path self();
