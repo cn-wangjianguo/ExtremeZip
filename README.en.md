@@ -11,9 +11,7 @@ ExtremeZip turns that joke into a working lossless file packer. A successful pac
 **[v1.9.1 Beta pre-release](https://github.com/cn-wangjianguo/ExtremeZip/releases/tag/v1.9.1-beta)** · [Windows x64 portable app](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-windows-x64.zip) · [Source archive](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-source.zip) · [SHA-256 checksums](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/SHA256SUMS.txt)
 
 > [!WARNING]
-> **Windows 11 script limitation** — This software is unsigned. In [batch one](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53129677208) and [batch two](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53130439074) of x64 tests on Windows 11 ARM64, all four scripts opened from browser-downloaded ZIPs stopped at a security prompt. The tests left the prompt unanswered. All four locally generated scripts without download marks reported “Access is denied.” Native Windows 11 x64 still needs testing.
->
-> Stop if Windows warns or denies access. Keep protections enabled. If your policy permits reading the files, put both originals in one folder and drop the ZIP onto your own trusted `ExtremeZip.exe` icon. Check the pair, choose an empty folder and select **开始还原** (Restore). **兼容还原** (Compatibility restore) reads both parts without running the received EXE or script. Senders can select **无脚本** (No script). If the companion EXE reaches 4 GiB and scripts are unavailable, the recipient needs the trusted main app.
+> **Windows 11 may block the script inside the ZIP.** This beta is unsigned. If you see a security warning or “Access is denied,” stop and keep protections enabled. If policy permits, select **兼容还原** (Compatibility restore) in your trusted copy of ExtremeZip and drop in the original ZIP.
 
 | File | Contents |
 | --- | --- |
@@ -39,19 +37,19 @@ Get-FileHash -Algorithm SHA256 .\ExtremeZip-v1.9.1-beta-windows-x64.zip
 
 ## Restore a pair
 
-> **Only run executables and scripts from a source you trust.** The programs are unsigned. Pairing and SHA-256 help detect corruption but cannot authenticate the sender. Respect Windows security warnings and local policies. Sending both parts together provides no password protection.
+Only run executables and scripts from a trusted source. Pairing and SHA-256 detect corruption but cannot authenticate the sender. Sending both parts together provides no password protection.
 
-Place both original files in the same local folder. Follow the sender's packing instructions. The default route depends on the **estimated size of the companion EXE after compression**. Even an input larger than 4 GiB can qualify for direct launch.
+Place both originals in the same local folder. The default method depends on the **estimated size of the companion EXE after compression**. If the companion is 4 GiB or larger and scripts are unavailable, the recipient needs a trusted copy of the main app.
 
 | Output | How to open it |
 | --- | --- |
-| No script, any size | Use **兼容还原** (Compatibility restore) in a trusted copy of ExtremeZip. This is required for a script-free companion at or above 4 GiB. |
+| No script, any size | Use **兼容还原** (Compatibility restore) in a trusted copy of ExtremeZip. |
 | Default, companion EXE below 4 GiB | Double-click `专属解压器.exe`. It looks for the matching ZIP in the same folder. |
 | Default, ZIP includes a script | If you trust the sender and local policy permits, open the ZIP in **Windows File Explorer**. Keep that window open and double-click `Restore-xxxxxxxx.cmd` inside it. If prompted, select the original ZIP. |
 
-The script uses Windows PowerShell to verify and start a temporary copy of the restore tool. Leave the command window open until the tool exits. Stop if you see a security warning or “Access is denied.” Keep Windows protections enabled. If permitted, **兼容还原** reads both parts as data without running the received EXE or script.
+The script uses Windows PowerShell to verify and start a temporary copy of the restore tool. Leave the command window open until the tool exits.
 
-Choose both files in the trusted app, drop them together onto the `ExtremeZip.exe` icon, or use **Open with** on the ZIP and select that app. For a ZIP alone, the app matches pairing IDs against `专属解压器*.exe` in its folder. Choose the EXE manually if there is no unique match.
+**Compatibility restore** reads both files without running the received EXE or script. Drop both onto your trusted `ExtremeZip.exe` icon, or use **Open with** on the ZIP and select that app. For a ZIP alone, the app matches pairing IDs against `专属解压器*.exe` in its folder. Choose the EXE manually if there is no unique match.
 
 Choose an existing empty folder under **还原到** (Destination), then select **开始还原** (Restore). The tool verifies the entire EXE and reads back each restored file to check its SHA-256. It stops on name conflicts and never opens the recovered files. If either part carries an Internet or Restricted Sites mark, the new reader preserves the stricter zone on each restored file. Use an NTFS destination that supports the mark.
 
@@ -59,7 +57,7 @@ Choose an existing empty folder under **还原到** (Destination), then select *
 
 ## Support and build
 
-The app targets Windows 10 and 11 x64. The UI is in Simplified Chinese. Native Windows 11 x64 still needs separate validation from x64 emulation on Windows 11 ARM64. See the [test scope and limitations](TEST_RESULTS.md) and the [detailed guide in Chinese](docs/GUIDE.zh-CN.md) for troubleshooting, large files, compression settings and command-line options.
+The app targets Windows 10 and 11 x64. The UI is in Simplified Chinese. Native Windows 11 x64 remains unverified. See the [test report](TEST_RESULTS.md) for coverage and the [guide in Chinese](docs/GUIDE.zh-CN.md) for troubleshooting, large files, compression settings and command-line options.
 
 Install Visual Studio 2022 with Desktop development with C++, the Windows SDK, CMake 3.21+ and x64 Python 3.10+. Run the following from the repository root in PowerShell. Desktop tests need an interactive Windows session.
 

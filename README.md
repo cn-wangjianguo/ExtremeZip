@@ -11,9 +11,7 @@ ExtremeZip 把这个玩笑做成了可以完整还原文件的桌面工具。每
 **[v1.9.1 Beta 预发布](https://github.com/cn-wangjianguo/ExtremeZip/releases/tag/v1.9.1-beta)** · [Windows x64 便携包](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-windows-x64.zip) · [源码包](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-source.zip) · [SHA-256 校验文件](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/SHA256SUMS.txt)
 
 > [!WARNING]
-> **Windows 11 脚本限制**　程序未签名。在 Windows 11 ARM64 上运行 x64 程序的[第一批](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53129677208)和[第二批](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53130439074)测试中，真实下载的 ZIP 内脚本 4 次均停在安全警告，未代为确认。另有 4 次本地生成的无标记脚本均出现“访问被拒绝”。原生 Windows 11 x64 尚待验证。
->
-> 遇到警告或拒绝请停止启动，保留系统防护。若组织允许读取文件，将两份原件放在同一目录，把 ZIP 拖到自己可信的 `ExtremeZip.exe` 图标，确认配对和空目录后点击 **开始还原**。这种 **兼容还原** 无需执行收到的 EXE 或脚本。发送前可勾选 **无脚本**。专属 EXE 达到 4 GiB 且无法使用脚本时，收件人需要可信主程序。
+> **Windows 11 可能阻止 ZIP 内的脚本运行。** 本测试版未签名。遇到安全警告或“访问被拒绝”时，请停止运行脚本，勿关闭防护。若策略允许，请在可信主程序中选择 **兼容还原**，拖入原 ZIP。
 
 | 文件 | 里面有什么 |
 | --- | --- |
@@ -39,19 +37,19 @@ Get-FileHash -Algorithm SHA256 .\ExtremeZip-v1.9.1-beta-windows-x64.zip
 
 ## 收到文件后如何还原
 
-> **仅运行来自可信来源的 EXE 和脚本。** 程序未签名。配对和 SHA-256 可以检测损坏，不能验证发送者身份。遇到系统拦截时请遵守安全策略。两份文件一起交付也不提供密码保护。
+仅运行来源可信的 EXE 和脚本。配对和 SHA-256 可检测损坏，无法验证发送者身份。两份文件一起交付时不提供密码保护。
 
-把两份原件放在本机同一目录。默认模式按**试压后预计的专属 EXE 大小**选择入口，原始文件超过 4 GiB 也可能直接启动。以发送方的打包提示为准。
+把两份原件放在本机同一目录。默认模式按**试压后预计的专属 EXE 大小**选择入口。专属 EXE 达到 4 GiB 且无法使用脚本时，收件人需要可信主程序。
 
 | 打包结果 | 收件人操作 |
 | --- | --- |
-| 无脚本，任意大小 | 使用可信主程序的 **兼容还原**。专属 EXE 达到 4 GiB 时必须用主程序按数据读取 |
+| 无脚本，任意大小 | 使用可信主程序的 **兼容还原** |
 | 默认，专属 EXE 小于 4 GiB | 双击 `专属解压器.exe`，程序在同目录查找配对 ZIP |
 | 默认，ZIP 内有启动脚本 | 在来源可信且系统允许时，用文件资源管理器打开 ZIP，保持窗口打开，双击其中的 `Restore-xxxxxxxx.cmd`。若提示选择文件，请选收到的原 ZIP |
 
-脚本使用 Windows PowerShell 校验并启动临时还原工具。请保留命令窗口直到工具退出。遇到安全警告或“访问被拒绝”请停止，不要关闭防护。若组织允许读取数据，可用可信主程序的“兼容还原”，无需执行收到的 EXE 或脚本。
+脚本使用 Windows PowerShell 校验并启动临时还原工具。请保留命令窗口直到工具退出。
 
-**兼容还原**可在主程序内手选两份原件。也可以把两份文件一起拖到可信的 `ExtremeZip.exe` 图标，或右键 ZIP 用“打开方式”选择它。只打开 ZIP 时，主程序按配对编号查找同目录的 `专属解压器*.exe`。找不到或存在多个匹配时请手选。
+**兼容还原**只读取两份原件，无需运行收到的 EXE 或脚本。可把两份文件一起拖到可信的 `ExtremeZip.exe` 图标，或右键 ZIP 用“打开方式”选择它。只打开 ZIP 时，主程序按配对编号查找同目录的 `专属解压器*.exe`。找不到或存在多个匹配时请手选。
 
 选择已有的空目录，点击“开始还原”。工具会校验整个 EXE，逐个回读还原文件并核对 SHA-256。目标有同名项时停止，不自动打开还原出的文件。任一原件带互联网或受限区域标记时，新版还原工具会为还原文件保留较严格的区域编号。请选用支持该标记的 NTFS 目录。
 
@@ -59,7 +57,7 @@ Get-FileHash -Algorithm SHA256 .\ExtremeZip-v1.9.1-beta-windows-x64.zip
 
 ## 适用范围与构建
 
-目标平台为 Windows 10 / 11 x64，界面为简体中文。Windows 11 ARM64 上的 x64 仿真测试不能代替原生 Windows 11 x64 实测。请参阅[实测范围和已知限制](TEST_RESULTS.md)及[使用手册](docs/GUIDE.zh-CN.md)，了解超大文件、手动等级、命令行和配对故障处理。
+目标平台为 Windows 10 / 11 x64，界面为简体中文。原生 Windows 11 x64 尚待验证。环境与结果见[测试报告](TEST_RESULTS.md)。超大文件、压缩等级、命令行和配对问题见[使用手册](docs/GUIDE.zh-CN.md)。
 
 在 Windows x64 上安装 Visual Studio 2022 的“使用 C++ 的桌面开发”、Windows SDK、CMake 3.21+ 和 Python 3.10+ x64。在工程根目录通过 PowerShell 构建并运行回归测试，桌面测试需要可交互会话。
 
