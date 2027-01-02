@@ -2,7 +2,7 @@
 
 [![v1.9.1 Beta](docs/images/release.svg)](RELEASE_NOTES.md) ![Windows x64](docs/images/platform.svg) [![MIT](docs/images/license.svg)](LICENSE)
 
-[English](README.en.md) · [14 秒旧版演示](docs/images/demo.mp4) · [测试报告](TEST_RESULTS.md) · [构建与发布](docs/RELEASING.md)
+[官方网站](https://cn-wangjianguo.github.io/ExtremeZip/) · [English](README.en.md) · [14 秒旧版演示](docs/images/demo.mp4) · [测试报告](TEST_RESULTS.md) · [构建与发布](docs/RELEASING.md)
 
 把一整个文件夹打包成不到 1 KiB 的 ZIP，剩下的数据去哪了？看看旁边的 `专属解压器.exe`。
 

@@ -27,6 +27,8 @@ BINARY = {".ico", ".png", ".mp4"}
 SAFE_SUFFIX = BINARY | {".md", ".hpp", ".cpp", ".c", ".h", ".manifest", ".rc",
                         ".cmake", ".ps1", ".py", ".yml", ".yaml", ".svg"}
 SAFE_NAMES = {"LICENSE", ".gitignore", ".gitattributes", "CMakeLists.txt", ".editorconfig"}
+SITE_DOCUMENTS = ("index.html", "en/index.html", "404.html", "sitemap.xml")
+SITE_ASSETS = {".css", ".js", ".png", ".svg"}
 # Catch common leaks without printing the matching value into CI logs.
 SENSITIVE = re.compile(
     rb"(?i)(?:[a-z]:[/\\]+(?:users|documents and settings|temp|workspaces)[/\\]+"
@@ -51,6 +53,14 @@ def git(*args):
     return subprocess.check_output(["git", "-C", str(ROOT), *args])
 
 
+def site_file(rel: PurePosixPath) -> bool:
+    if rel.parts[:2] != ("docs", "site"):
+        return False
+    return (rel.relative_to("docs/site").as_posix() in SITE_DOCUMENTS
+            or (rel.parent == PurePosixPath("docs/site/assets")
+                and not rel.name.startswith(".") and rel.suffix in SITE_ASSETS))
+
+
 def checkout() -> dict[str, Path]:
     root = Path(git("rev-parse", "--show-toplevel").decode().strip()).resolve()
     require(root == ROOT, "Run from a standalone ExtremeZip Git checkout")
@@ -62,7 +72,8 @@ def checkout() -> dict[str, Path]:
         rel = PurePosixPath(name)
         require(file.is_file() and not file.is_symlink() and file.resolve().is_relative_to(ROOT)
                 and file.stat().st_mode & stat.S_IFREG, f"Unsafe tracked file: {name}")
-        require(rel.name in SAFE_NAMES or rel.suffix.lower() in SAFE_SUFFIX, f"Review file type: {name}")
+        require(rel.name in SAFE_NAMES or rel.suffix.lower() in SAFE_SUFFIX or site_file(rel),
+                f"Review file type: {name}")
         require(not set(rel.parts) & {".git", ".vs", "build", "dist", "report", "work", "outputs"},
                 f"Unexpected generated path: {name}")
         require(len(rel.parts) == 1 or rel.parts[0] in

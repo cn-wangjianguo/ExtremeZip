@@ -2,7 +2,7 @@
 
 [![v1.9.1 Beta](docs/images/release.svg)](RELEASE_NOTES.md) ![Windows x64](docs/images/platform.svg) [![MIT](docs/images/license.svg)](LICENSE)
 
-[简体中文](README.md) · [14-second demo of an earlier version](docs/images/demo.mp4) · [Test results](TEST_RESULTS.md) · [Build and release](docs/RELEASING.md)
+[Official website](https://cn-wangjianguo.github.io/ExtremeZip/en/) · [简体中文](README.md) · [14-second demo of an earlier version](docs/images/demo.mp4) · [Test results](TEST_RESULTS.md) · [Build and release](docs/RELEASING.md)
 
 How does an entire folder fit into a ZIP smaller than 1 KiB? Look at the size of the EXE next to it.
 
