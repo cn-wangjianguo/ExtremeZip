@@ -1,10 +1,29 @@
 # ExtremeZip v1.9.1 Beta · 测试记录 / Test results
 
-候选版的[本地回归脚本](tests/restricted191.py)覆盖无脚本打包、文件锁、配对错误、重名副本及按 ZIP 自动匹配。附加参数 `--large` 使用 5 GiB 加 37 字节的合成输入，要求压缩后专属 EXE 仍超过 4 GiB，并核对还原内容的 SHA-256 和来源标记。该项只在本地单独运行。
+### Windows 11 下载与还原 · 两批合计
+
+[第一批](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53129677208)和[第二批](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53130439074)在 Windows 11 Enterprise 10.0.26200 ARM64 上运行 x64 应用。每批两轮。受测对象为从相同产品源码独立编译的 Actions 临时构件，配对只含合成文本。无脚本 ZIP 均为 291 字节，脚本 ZIP 分别为 994 和 992 字节。超大文件的本地测试另列于下方。
+
+| 场景 / Scenario | 完成还原 / Restored | 观察结果 |
+| --- | ---: | --- |
+| 下载主程序 / Downloaded app | 4/4 | 带标记程序创建本地配对并还原 |
+| 下载小型专属 EXE / Downloaded companion | 4/4 | 自动配对，哈希与来源区域正确 |
+| 下载 ZIP 内的脚本 / Downloaded script | 0/4 | 均停在系统警告，未确认警告后的行为 |
+| 无标记对照 / Local unmarked script | 0/4 | 均出现 Access is denied |
+| 可信主程序读取下载配对 / Trusted app reading downloaded pairs | 16/16 | 4 轮 × 2 种配对 × 2 种入口，界面与命令行均通过 |
+| 主程序和配对均经浏览器下载 / Both app and pairs downloaded | 4/4 | 仅第二批，2 轮 × 2 种配对，均自动匹配，哈希和来源区域正确 |
+
+第二批无标记对照的[第一次](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53130439074/job/164526031230)和[第二次](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53130439074/job/164526031212)在观察时段各记录到一次 Defender 1116 和 1117 事件。[微软说明](https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus#event-id-1116)将两者分别列为检测和操作事件。只收集事件计数，无法确认涉及的具体文件和处置类型。若策略允许读取数据，请使用可信的主程序进行[兼容还原](RELEASE_NOTES.md)。
+
+Both batches used temporary builds on Windows 11 ARM64 under x64 emulation. Browser-downloaded scripts stopped at a security warning. The unmarked controls reported access denied. Defender event counts in the second batch cannot identify the affected object. Native Windows 11 x64 still needs testing.
+
+### 复现与范围
+
+[本地回归脚本](tests/restricted191.py)覆盖无脚本打包、文件锁、配对错误、重名副本及按 ZIP 自动匹配。附加参数 `--large` 使用 5 GiB 加 37 字节的合成输入，要求压缩后专属 EXE 仍超过 4 GiB，并核对还原内容的 SHA-256 和来源标记。该项只在本地单独运行。
 
 Windows 11 结果请按提交查看[浏览器下载观察](https://github.com/cn-wangjianguo/ExtremeZip/actions/workflows/receive-pairs.yml)和[客户端回归](https://github.com/cn-wangjianguo/ExtremeZip/actions/workflows/windows-client.yml)。浏览器测试使用保留一天的候选程序和合成配对。遇到安全提示时不代替用户确认。请单独核对每项 `OBSERVATION`，工作流正常结束也可能表示已记录拦截。ARM64 客户端运行 x64 程序的结果不能代替原生 x64 验收。
 
-For this candidate, read each browser observation separately. A completed workflow can include a security prompt without a verified restore. The data-only test uses a separate trusted build, checks both received files and their marks before and after recovery, and verifies the restored SHA-256.
+Read each browser observation separately. A completed workflow can include a security prompt without a verified restore. The data-only test uses a separate trusted build, checks both received files and their marks before and after recovery, and verifies the restored SHA-256.
 
 ### v1.9.1 Beta 首轮实测 · a0a6989
 

@@ -32,9 +32,9 @@ Get-FileHash -Algorithm SHA256 .\dist\*.zip
 
 ### Windows 11 下载验证
 
-- 区分[客户端回归](../.github/workflows/windows-client.yml)、[下载观察](../.github/workflows/attachment-observations.yml)和[浏览器接收配对](../.github/workflows/receive-pairs.yml)。接收作业另用 `actions: read` 权限读取临时产物。仅使用合成数据，配对与对照主程序产物保留 1 天。对照主程序通过工作流下载，不能由此推断带标记的主程序能从浏览器下载后启动。
+- 区分[客户端回归](../.github/workflows/windows-client.yml)、[旧版下载对照](../.github/workflows/attachment-observations.yml)和[浏览器接收配对](../.github/workflows/receive-pairs.yml)。这些工作流的自动触发范围是测试分支的指定变更。接收作业另用 `actions: read` 权限读取临时产物。仅使用合成数据，配对与对照主程序产物保留 1 天。`data` 使用可信构建读取浏览器下载的配对，`combined` 使用同一客户端分别通过浏览器下载主程序和配对。
 - 记录提交、操作系统、架构、下载方式与轮次。分别复核真实下载的专属 EXE、ZIP 脚本、可信主程序兼容还原。检查警告、启动、配对、还原内容及 `ZoneId` 各阶段。脚本遇到系统警告或拒绝访问时停止，不能把观察任务成功等同于还原成功。勿移除标记或禁用防护。
-- 旧版在 Windows 11 ARM64 的 x64 仿真中出现过下载脚本触发安全警告、无标记对照拒绝访问。原生 Windows 11 x64 需要单独验证。公开结果前移除个人路径、下载地址和认证信息。
+- v1.9.1 Beta 在 Windows 11 ARM64 的 x64 仿真中出现过下载脚本触发安全警告、无标记对照拒绝访问。原生 Windows 11 x64 需要单独验证。公开结果前移除个人路径、临时下载地址和认证信息。
 
 ## English release checklist
 
@@ -43,6 +43,6 @@ Get-FileHash -Algorithm SHA256 .\dist\*.zip
 - Check the version, license texts, screenshots, recordings, author metadata and test claims. Run the source audit and packaging commands after committing reviewed changes. The default input is `build/Release`. Use `--build-dir` to change it. Packaging replaces the matching archives and checksum list under `dist/`.
 - Verify checksums, extract and smoke-test the app, then rebuild from the source ZIP. The exact binaries may differ across independent builds.
 - CI runs eight CLI suites and prepares downloadable artifacts with read-only repository permissions. The five desktop suites, Explorer, stress and large-file tests require separate local validation. Check that default, scripted and explicit no-script pairs have exactly two files and a valid ZIP of at most 1,000 bytes. Test **Open with**, dropping both parts on the trusted app icon, duplicate matches, readback hashes and preservation of the stricter `ZoneId`.
-- Review each Windows 11 browser trial separately. Record the commit, OS, architecture, download method, launch, restore, hash and zone outcomes. The receive job needs `actions: read`. Retain synthetic pair and control app artifacts for one day. The control app comes from the workflow, so verify browser downloads of the main app separately.
-- An older build on Windows 11 ARM64 under x64 emulation showed a warning for the downloaded script and an access denial for the unmarked control. Stop at security prompts or blocks. Leave protections enabled. A successful observation job alone does not prove restore succeeded. Validate native Windows 11 x64 separately and redact identifying information before sharing results.
+- Review each Windows 11 browser trial separately. Record the commit, OS, architecture, download method, launch, restore, hash and zone outcomes. The receive job needs `actions: read`. Retain synthetic pair and control app artifacts for one day. The `data` job uses a trusted control app. The `combined` job downloads both the app and the pair through the browser.
+- On Windows 11 ARM64 under x64 emulation, v1.9.1 Beta showed a warning for the downloaded script and an access denial for the unmarked control. Stop at security prompts or blocks. Leave protections enabled. A successful observation job alone does not prove restore succeeded. Validate native Windows 11 x64 separately and redact identifying information before sharing results.
 - Confirm the repository owner, visibility and tag. Select **Pre-release**, use the [release notes](../RELEASE_NOTES.md), and attach both named ZIPs plus `SHA256SUMS.txt` from the same packaging run. Publication is manual. Confirm authorization for `v1.9.1-beta` and leave earlier tags and assets intact.

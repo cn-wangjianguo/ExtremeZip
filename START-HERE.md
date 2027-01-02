@@ -2,6 +2,8 @@
 
 ## 开始使用
 
+> **Windows 11 用户请先看**　ARM64 客户端运行 x64 程序时，测试中下载的 ZIP 脚本停在安全警告，本地无标记脚本出现“访问被拒绝”。原生 Windows 11 x64 尚待验证。遇到拦截请停止。若允许读取数据，建议在已有的可信主程序中选择 **兼容还原** 并拖入原 ZIP。
+
 1. 核对发布包和来源后解开，运行 `ExtremeZip.exe`。首次建议用测试文件。
 2. 拖入文件或文件夹，选择已有输出目录。收件方限制脚本时，先确认对方已有可信主程序，再勾选 **无脚本**。点击“开始压缩”。
 3. 把 ZIP 和专属 EXE 一起发送，说明所选模式，保留原名，勿重打 ZIP。ZIP 最多 1,000 字节，实际总大小还要加上 EXE。
@@ -18,6 +20,8 @@
 **遇到安全警告或“访问被拒绝”请停止。** 不要关闭防护。若组织允许读取数据，可用上述兼容还原，无需运行收到的 EXE 或脚本。任一原件带互联网或受限区域标记时，新版工具会保留较严格的 `ZoneId`，请选择 NTFS 目录。程序未签名，哈希无法验证发送者。两份文件不提供密码保护。请保留备份。
 
 ## Quick start
+
+> **Windows 11** — In x64 trials on ARM64, downloaded ZIP scripts stopped at a security warning and locally generated, unmarked scripts reported “Access is denied.” Native Windows 11 x64 still needs testing. Stop at warnings. If policy permits reading the data, open **兼容还原** (Compatibility restore) in your trusted main app and drop in the original ZIP.
 
 1. Check the source and checksum, extract the package and open `ExtremeZip.exe`. The UI is in Simplified Chinese. Start with disposable files.
 2. Drop files or folders and choose an existing output directory. If scripts are restricted, confirm the recipient already has a trusted main app and select **无脚本** (No script). Click **开始压缩** (Pack).

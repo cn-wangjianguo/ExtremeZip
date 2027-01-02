@@ -2,11 +2,18 @@
 
 [![v1.9.1 Beta](docs/images/release.svg)](RELEASE_NOTES.md) ![Windows x64](docs/images/platform.svg) [![MIT](docs/images/license.svg)](LICENSE)
 
-[English](README.en.md) · [14 秒实机演示](docs/images/demo.mp4) · [测试报告](TEST_RESULTS.md) · [构建与发布](docs/RELEASING.md)
+[English](README.en.md) · [14 秒旧版演示](docs/images/demo.mp4) · [测试报告](TEST_RESULTS.md) · [构建与发布](docs/RELEASING.md)
 
 把一整个文件夹打包成不到 1 KiB 的 ZIP，剩下的数据去哪了？看看旁边的 `专属解压器.exe`。
 
 ExtremeZip 把这个玩笑做成了可以完整还原文件的桌面工具。每次成功打包只生成两个文件，**发送和还原时缺一不可**。
+
+**[v1.9.1 Beta 预发布](https://github.com/cn-wangjianguo/ExtremeZip/releases/tag/v1.9.1-beta)** · [Windows x64 便携包](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-windows-x64.zip) · [源码包](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-source.zip) · [SHA-256 校验文件](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/SHA256SUMS.txt)
+
+> [!WARNING]
+> **Windows 11 脚本限制**　程序未签名。在 Windows 11 ARM64 上运行 x64 程序的[第一批](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53129677208)和[第二批](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53130439074)测试中，真实下载的 ZIP 内脚本 4 次均停在安全警告，未代为确认。另有 4 次本地生成的无标记脚本均出现“访问被拒绝”。原生 Windows 11 x64 尚待验证。
+>
+> 遇到警告或拒绝请停止启动，保留系统防护。若组织允许读取文件，将两份原件放在同一目录，把 ZIP 拖到自己可信的 `ExtremeZip.exe` 图标，确认配对和空目录后点击 **开始还原**。这种 **兼容还原** 无需执行收到的 EXE 或脚本。发送前可勾选 **无脚本**。专属 EXE 达到 4 GiB 且无法使用脚本时，收件人需要可信主程序。
 
 | 文件 | 里面有什么 |
 | --- | --- |
@@ -15,11 +22,15 @@ ExtremeZip 把这个玩笑做成了可以完整还原文件的桌面工具。每
 
 程序按文件试用 Zstandard 压缩，节省空间时才保留压缩结果。**实际占用 = ZIP 大小 + 专属 EXE 大小**。小文件或已压缩的视频打包后可能更大。通用解压软件只能查看小 ZIP 的内容，无法单独还原资料。
 
-![打包完成后，界面分别列出原始大小、ZIP 大小、解压器大小和实际合计大小](docs/images/pack.png)
+![旧版打包界面列出原始大小、ZIP 大小、解压器大小和实际合计大小](docs/images/pack.png)
 
 ## 获取与打包
 
-**本分支是尚未发布的 v1.9.1 Beta 测试候选版**（拟用标签 `v1.9.1-beta`）。可按下方步骤从源码构建。若已有可信的候选包，用 PowerShell 的 `Get-FileHash` 与同批 `SHA256SUMS.txt` 核对。截图和演示来自旧版。
+下载上方便携包和 `SHA256SUMS.txt`。在下载目录打开 PowerShell，运行以下命令。确认输出的哈希与校验文件中同名文件那一行一致。若不一致，请勿运行。页面截图和演示来自旧版。
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\ExtremeZip-v1.9.1-beta-windows-x64.zip
+```
 
 1. 解开 Windows 发布包，运行 `ExtremeZip.exe`。无需额外安装运行库。
 2. 拖入文件、多个文件或文件夹，选择已有的输出目录。第一次可保留“智能 · 按文件”和“自动”线程。
@@ -44,7 +55,7 @@ ExtremeZip 把这个玩笑做成了可以完整还原文件的桌面工具。每
 
 选择已有的空目录，点击“开始还原”。工具会校验整个 EXE，逐个回读还原文件并核对 SHA-256。目标有同名项时停止，不自动打开还原出的文件。任一原件带互联网或受限区域标记时，新版还原工具会为还原文件保留较严格的区域编号。请选用支持该标记的 NTFS 目录。
 
-![随包还原工具显示专属 EXE、配对 ZIP、还原目录及 SHA-256 验证结果](docs/images/restore.png)
+![旧版随包还原工具显示专属 EXE、配对 ZIP、还原目录及 SHA-256 验证结果](docs/images/restore.png)
 
 ## 适用范围与构建
 

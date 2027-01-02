@@ -1,27 +1,39 @@
 # ExtremeZip v1.9.1 Beta · 极限无损压缩
 
-**候选版本 / Proposed tag** `v1.9.1-beta` · Windows x64 · MIT · 简体中文界面
+**预发布版 / Pre-release** · `v1.9.1-beta` · Windows x64 · 简体中文界面 · MIT
+
+[Windows x64 便携包](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-windows-x64.zip) · [源码 / Source](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-source.zip) · [SHA-256](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/SHA256SUMS.txt) · [测试记录 / Test results](https://github.com/cn-wangjianguo/ExtremeZip/blob/v1.9.1-beta/TEST_RESULTS.md)
+
+## Windows 11 用户请先看
+
+**程序未签名，ZIP 内脚本在部分环境下无法启动。** 在 Windows 11 ARM64 上运行 x64 程序的四轮实测中，下载脚本均停在安全警告，测试未代为确认。四次本地生成的无标记脚本均报告“访问被拒绝”。其中两次观察期内还记录到 Defender 检测及操作事件，未确认涉及的对象。原生 Windows 11 x64 尚待验证。
+
+遇到拦截时请停止启动，保留系统防护。若组织允许读取数据，建议按以下步骤使用 **兼容还原**。
+
+1. 把原 ZIP 和专属 EXE 放在同一目录，保留两份原件。
+2. 将 ZIP 拖到自己信任的 `ExtremeZip.exe` 图标，或在主程序中选择 **兼容还原**。若没有唯一匹配，请手动选择同组 EXE。
+3. 确认配对，选择有写入权限的 NTFS 空目录，点击 **开始还原**。主程序只读取这两份文件，不执行收到的 EXE 或脚本。
+
+当专属 EXE 达到 4 GiB 且无法使用脚本时，收件人需要可信主程序。发送前请确认对方已有可用的主程序。
 
 ## 本版变化
 
-- 新增 **无脚本** 选项（`--pack-no-script`）。所有大小都保留智能或手动 Zstandard 策略，ZIP 中只放配对数据。若专属 EXE 达到 4 GiB，收件人需要已有的可信主程序。
-- **兼容还原** 支持把两份原件一起拖到可信的 `ExtremeZip.exe` 图标，或右键 ZIP 用“打开方式”选择它。程序只读取配对数据，确认还原目录并点击“开始还原”后才写出文件。
-- 若任一原件带互联网或受限区域标记，新版还原工具会把较严格的 `ZoneId` 保留到还原文件。请选用 NTFS 目录。无法保留标记时还原停止。
+- 新增 **无脚本** 选项和 `--pack-no-script`。ZIP 只含配对数据，保留智能压缩、手动等级和多线程。默认模式依然可用。
+- 主程序支持从 ZIP 自动匹配同目录的专属 EXE。主程序和配对都由浏览器下载时，四次兼容还原的 SHA-256 和来源标记均正确。
+- 新版读取器继承两份原件中较严格的互联网或受限区域标记。若无法保留，程序停止还原。
 
-候选包 `ExtremeZip-v1.9.1-beta-windows-x64.zip` 请与同批 `SHA256SUMS.txt` 核对后解开。源码包为 `ExtremeZip-v1.9.1-beta-source.zip`。每次打包仍只生成两份文件，实际总大小为 ZIP（最多 1,000 字节）与专属 EXE 之和。
+打包仍只生成两个文件，ZIP 最多 1,000 字节。请将专属 EXE 一并计入实际大小。解开便携包前请按文件名核对 `SHA256SUMS.txt`。哈希用于检查文件完整性，无法确认发送者身份。请保留原始数据备份。
 
-默认按试压后预计的专属 EXE 大小选择入口。小于 4 GiB 时双击专属 EXE。达到 4 GiB 时，在来源可信且系统允许的前提下，用 Windows 文件资源管理器打开 ZIP，保持窗口打开并双击其中唯一的 `Restore-xxxxxxxx.cmd`。保留命令窗口直到还原工具退出。
+## English
 
-**已知限制**　旧版在 Windows 11 ARM64 的 x64 仿真环境中曾遇到下载脚本触发安全警告、无标记对照出现“访问被拒绝”。原生 Windows 11 x64 需要单独验证。程序未签名，哈希无法验证发送者身份。遇到警告或拦截请停止，勿关闭防护。若策略允许读取数据，可用自己的可信主程序进行兼容还原。请保留备份，两份文件不提供密码保护。
+**Windows 11 limitation.** The app is unsigned. In four x64 trials on Windows 11 ARM64, scripts in browser-downloaded ZIPs stopped at security prompts that testers left unanswered. All four locally generated, unmarked controls reported “Access is denied.” Two observation windows also contained Defender detection and action events. The affected object is unknown. Native Windows 11 x64 remains unverified.
 
-## What's new
+Stop at security warnings and keep protections enabled. If policy permits reading the data, use **兼容还原** (Compatibility restore).
 
-- **无脚本** (`--pack-no-script`) keeps the smart or manual Zstandard settings and writes a data-only ZIP at any size. For a companion EXE of 4 GiB or more, the recipient needs a trusted copy of the main app.
-- **兼容还原** (Compatibility restore) accepts both files dropped on a trusted `ExtremeZip.exe` icon, or a ZIP sent to it via **Open with**. It reads the pair as data. Choose an empty folder and click **开始还原** to proceed.
-- If either input carries an Internet or Restricted Sites mark, the new reader preserves the stricter `ZoneId` on restored files. Choose NTFS. Restore stops if the mark cannot be written.
+1. Keep the original ZIP and companion EXE together.
+2. Drop the ZIP onto your own trusted `ExtremeZip.exe` icon or choose **兼容还原** in the main app. Select the companion manually if there is no unique match.
+3. Confirm the pair, choose an empty, writable NTFS folder and click **开始还原** (Restore). The app reads both files as data without running either the received EXE or the script.
 
-Check `ExtremeZip-v1.9.1-beta-windows-x64.zip` against the matching `SHA256SUMS.txt` before extracting. The source archive is `ExtremeZip-v1.9.1-beta-source.zip`. Each pack still produces just two files. Count the ZIP (at most 1,000 bytes) and the companion EXE together.
+**无脚本** (No script, `--pack-no-script`) creates a metadata-only ZIP and retains smart compression, manual levels and multithreading. The default mode remains available. When a companion reaches 4 GiB and scripts are unavailable, the recipient needs a trusted copy of the main app. The new reader preserves the stricter Internet or Restricted Sites zone and stops if it cannot write it. All four restores with both the app and the pair downloaded through the browser passed hash and zone checks.
 
-By default, the estimated companion size after trial compression determines the entry point. Below 4 GiB, open the trusted companion EXE. At or above 4 GiB, if trusted and permitted, open the ZIP in Windows File Explorer, keep it open and double-click its sole `Restore-xxxxxxxx.cmd`. Leave the console open until the reader exits.
-
-**Known limits**　An earlier build under x64 emulation on Windows 11 ARM64 triggered a security warning for the downloaded script. An unmarked control reported “Access is denied”. Native Windows 11 x64 needs separate validation. The binaries are unsigned. Hashes cannot authenticate senders. Stop at warnings or blocks and leave protections enabled. If policy permits reading the data, use your own trusted app for compatibility restore. Keep backups. The pair offers no password protection.
+Each pack produces two files. The ZIP is at most 1,000 bytes. Count the companion EXE towards the total. Verify the named downloads against `SHA256SUMS.txt` before extraction. Checksums cannot authenticate senders. Keep backups.

@@ -2,11 +2,18 @@
 
 [![v1.9.1 Beta](docs/images/release.svg)](RELEASE_NOTES.md) ![Windows x64](docs/images/platform.svg) [![MIT](docs/images/license.svg)](LICENSE)
 
-[简体中文](README.md) · [14-second demo](docs/images/demo.mp4) · [Test results](TEST_RESULTS.md) · [Build and release](docs/RELEASING.md)
+[简体中文](README.md) · [14-second demo of an earlier version](docs/images/demo.mp4) · [Test results](TEST_RESULTS.md) · [Build and release](docs/RELEASING.md)
 
 How does an entire folder fit into a ZIP smaller than 1 KiB? Look at the size of the EXE next to it.
 
 ExtremeZip turns that joke into a working lossless file packer. A successful pack produces exactly two files. **Keep and send both.**
+
+**[v1.9.1 Beta pre-release](https://github.com/cn-wangjianguo/ExtremeZip/releases/tag/v1.9.1-beta)** · [Windows x64 portable app](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-windows-x64.zip) · [Source archive](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/ExtremeZip-v1.9.1-beta-source.zip) · [SHA-256 checksums](https://github.com/cn-wangjianguo/ExtremeZip/releases/download/v1.9.1-beta/SHA256SUMS.txt)
+
+> [!WARNING]
+> **Windows 11 script limitation** — This software is unsigned. In [batch one](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53129677208) and [batch two](https://github.com/cn-wangjianguo/ExtremeZip/actions/runs/53130439074) of x64 tests on Windows 11 ARM64, all four scripts opened from browser-downloaded ZIPs stopped at a security prompt. The tests left the prompt unanswered. All four locally generated scripts without download marks reported “Access is denied.” Native Windows 11 x64 still needs testing.
+>
+> Stop if Windows warns or denies access. Keep protections enabled. If your policy permits reading the files, put both originals in one folder and drop the ZIP onto your own trusted `ExtremeZip.exe` icon. Check the pair, choose an empty folder and select **开始还原** (Restore). **兼容还原** (Compatibility restore) reads both parts without running the received EXE or script. Senders can select **无脚本** (No script). If the companion EXE reaches 4 GiB and scripts are unavailable, the recipient needs the trusted main app.
 
 | File | Contents |
 | --- | --- |
@@ -15,11 +22,15 @@ ExtremeZip turns that joke into a working lossless file packer. A successful pac
 
 ExtremeZip tries Zstandard compression per file and keeps the compressed data when it saves space. **Total size = ZIP size + companion EXE size.** Small files and already compressed media can grow. A conventional ZIP utility can inspect the tiny ZIP, but recovering your files requires both parts.
 
-![The pack window shows the original size, ZIP size, EXE size and total output](docs/images/pack.png)
+![An earlier pack window shows the original size, ZIP size, EXE size and total output](docs/images/pack.png)
 
 ## Get the app and pack files
 
-**This branch contains an unpublished v1.9.1 Beta candidate** (proposed tag `v1.9.1-beta`). Follow the build instructions below, or verify a trusted test package with PowerShell's `Get-FileHash` and the accompanying `SHA256SUMS.txt`. The screenshots and video show an earlier version.
+Download the portable app and `SHA256SUMS.txt` above. In the download folder, run this PowerShell command and compare the result with the line for the same filename in the checksum file. Stop if the hashes differ. The screenshots and video show an earlier version.
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\ExtremeZip-v1.9.1-beta-windows-x64.zip
+```
 
 1. Extract the Windows release archive and open `ExtremeZip.exe`. No separate runtime installation is required.
 2. Drop one or more files or folders into the window. Choose an existing output directory. Leave compression on **智能 · 按文件** (smart, per file) and threads on **自动** (automatic) for the first run.
@@ -44,7 +55,7 @@ Choose both files in the trusted app, drop them together onto the `ExtremeZip.ex
 
 Choose an existing empty folder under **还原到** (Destination), then select **开始还原** (Restore). The tool verifies the entire EXE and reads back each restored file to check its SHA-256. It stops on name conflicts and never opens the recovered files. If either part carries an Internet or Restricted Sites mark, the new reader preserves the stricter zone on each restored file. Use an NTFS destination that supports the mark.
 
-![The restore window shows the companion EXE, matching ZIP, destination and SHA-256 result](docs/images/restore.png)
+![An earlier restore window shows the companion EXE, matching ZIP, destination and SHA-256 result](docs/images/restore.png)
 
 ## Support and build
 
